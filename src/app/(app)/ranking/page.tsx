@@ -1,13 +1,17 @@
-import { Crosshair, Zap } from "lucide-react";
+import { Crosshair, Medal, Zap } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { after } from "next/server";
 import { Fogo } from "@/components/fogo";
 import { Insignia } from "@/components/ranking/insignia";
 import { Podio } from "@/components/ranking/podio";
+import { diaDoMesLocal, mesAnterior, mesSeguinte, nomeDoMes } from "@/lib/datas";
 import { patenteDe, pontosFuzil, SEGUNDOS_CHUTE } from "@/lib/patentes";
+import type { Relatorio } from "@/lib/relatorio-ranking";
 import { exigirUsuario } from "@/lib/sessao";
 import { cn, formatarNumero } from "@/lib/utils";
 import { MINIMO_ACERTO_MIRA, obterRanking, TAMANHO_RANKING, type LinhaRanking, type TipoRanking } from "@/server/ranking";
+import { dispararRelatoriosRanking, garantirFechamento, resultadoDoMes } from "@/server/ranking-mensal";
 
 export const metadata: Metadata = { title: "Ranking" };
 
@@ -30,8 +34,17 @@ export default async function PaginaRanking({ searchParams }: { searchParams: Pa
   const usuario = await exigirUsuario();
   const sp = await searchParams;
   const tipo: TipoRanking = sp.tipo === "mira" ? "mira" : "fuzil";
-  const { lista, tropa, participantes, eu } = await obterRanking(tipo, usuario.id, usuario.email);
-  const minhaPatente = patenteDe(eu.resolvidas);
+  // O mês que acabou é fechado na primeira visita do mês novo (e no cron); o relatório por e-mail sai depois da página.
+  const [{ mes, lista, tropa, participantes, eu }, passado] = await Promise.all([
+    obterRanking(tipo, usuario.id, usuario.email),
+    garantirFechamento().then((m) => resultadoDoMes(usuario.id, m)),
+  ]);
+  after(dispararRelatoriosRanking);
+  const nomeMes = nomeDoMes(mes);
+  // Nos primeiros dias do mês o resultado do mês passado vem no topo; depois, no fim da página.
+  const resultadoNoTopo = diaDoMesLocal() <= 7;
+  const cartaoResultado = passado && <ResultadoDoMes mes={nomeDoMes(mesAnterior(mes))} relatorio={passado.relatorio} />;
+  const minhaPatente = patenteDe(eu.resolvidasTotal);
   const valor = (l: { resolvidas: number; acertos: number; percentual: number }) =>
     tipo === "fuzil"
       ? {
@@ -51,10 +64,15 @@ export default async function PaginaRanking({ searchParams }: { searchParams: Pa
       <div>
         <p className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-[.14em] text-oliva">
           <Crosshair className="size-4" aria-hidden />
-          Ranking da tropa
+          Ranking de {nomeMes}
         </p>
         <h1 className="mt-1 font-estencil text-[28px] uppercase leading-[1.1] tracking-[.02em] sm:text-[34px]">Quem está na frente</h1>
+        <p className="mt-1 text-sm text-suave">
+          O ranking zera no dia 1º de {nomeDoMes(mesSeguinte(mes))}, e cada um recebe o seu resultado. A patente e a sequência de acertos não zeram.
+        </p>
       </div>
+
+      {resultadoNoTopo && cartaoResultado}
 
       {/* Abas */}
       <div className="grid grid-cols-2 gap-2 rounded-2xl border border-borda bg-superficie p-1.5" role="tablist">
@@ -102,14 +120,14 @@ export default async function PaginaRanking({ searchParams }: { searchParams: Pa
           </p>
         ) : (
           <p className="mt-1 text-sm">
-            Você ainda não entrou no ranking.{" "}
+            Você ainda não pontuou em {nomeMes}.{" "}
             <Link href="/estudar?tipo=questoes" className="font-bold text-marca-clara hover:underline">
-              Resolva a primeira questão
+              Resolva uma questão e entre no ranking
             </Link>
             .
           </p>
         )}
-        {!eu.dono && eu.resolvidas > 0 && (
+        {!eu.dono && eu.resolvidasTotal > 0 && (
           <div className="mt-3 border-t border-dashed border-borda pt-3">
             <div className="flex items-center justify-between gap-3 text-xs">
               <span className="flex items-center gap-1.5 font-extrabold uppercase tracking-[.08em] text-oliva">
@@ -130,14 +148,14 @@ export default async function PaginaRanking({ searchParams }: { searchParams: Pa
       </section>
 
       {/* Sequência de acertos (como a do GitHub): total, sequência atual no anel e recorde */}
-      {!eu.dono && eu.resolvidas > 0 && <PainelSequencia acertos={eu.acertos} atual={eu.sequencia} maior={eu.maiorSequencia} />}
+      {!eu.dono && eu.resolvidasTotal > 0 && <PainelSequencia acertos={eu.acertosTotal} atual={eu.sequencia} maior={eu.maiorSequencia} />}
 
       {/* Pódio e lista de quem está no ranking */}
       {lista.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-borda p-8 text-center text-sm text-suave">
           {tipo === "mira"
-            ? `Ninguém chegou a ${MINIMO_ACERTO_MIRA}% de acerto ainda. Seja o primeiro.`
-            : "Ninguém resolveu questões ainda. Seja o primeiro."}
+            ? `Ninguém chegou a ${MINIMO_ACERTO_MIRA}% de acerto em ${nomeMes} ainda. Seja o primeiro.`
+            : `Ninguém resolveu questões em ${nomeMes} ainda. Seja o primeiro.`}
         </p>
       ) : (
         <>
@@ -145,7 +163,7 @@ export default async function PaginaRanking({ searchParams }: { searchParams: Pa
           <Podio
             primeiros={lista
               .slice(0, 3)
-              .map((l) => (eu.dono ? { usuarioId: l.usuarioId, nome: l.nome, resolvidas: l.resolvidas, ...valor(l) } : { usuarioId: l.usuarioId, nome: l.nome }))}
+              .map((l) => (eu.dono ? { usuarioId: l.usuarioId, nome: l.nome, resolvidas: l.resolvidasTotal, ...valor(l) } : { usuarioId: l.usuarioId, nome: l.nome }))}
             usuarioId={usuario.id}
           />
           {eu.dono && lista.length > 3 && (
@@ -166,12 +184,12 @@ export default async function PaginaRanking({ searchParams }: { searchParams: Pa
             <p className="text-xs text-suave">
               {tipo === "mira"
                 ? `Entram no Bom de Mira ao chegar a ${MINIMO_ACERTO_MIRA}% de acerto de primeira.`
-                : "Ainda não resolveram questões. Na primeira, entram no ranking."}
+                : `Ainda não resolveram questões em ${nomeMes}. Na primeira, entram no ranking.`}
             </p>
           </div>
           <ul className="overflow-hidden rounded-2xl border border-dashed border-borda">
             {tropa.map((t) => {
-              const patente = patenteDe(t.resolvidas).atual;
+              const patente = patenteDe(t.resolvidasTotal).atual;
               const eu = t.usuarioId === usuario.id;
               return (
                 <li key={t.usuarioId} className={cn("flex items-center gap-3 border-t border-dashed border-borda px-4 py-2.5 first:border-t-0", eu && "bg-marca-suave")}>
@@ -191,6 +209,7 @@ export default async function PaginaRanking({ searchParams }: { searchParams: Pa
           </ul>
         </section>
       )}
+      {!resultadoNoTopo && cartaoResultado}
       {eu.dono && lista.length === TAMANHO_RANKING && (
         <p className="text-center text-xs text-suave">Mostrando os {TAMANHO_RANKING} primeiros.</p>
       )}
@@ -198,8 +217,34 @@ export default async function PaginaRanking({ searchParams }: { searchParams: Pa
   );
 }
 
+/** Relatório do mês que acabou (o mesmo do e-mail): posições e o feedback. */
+function ResultadoDoMes({ mes, relatorio }: { mes: string; relatorio: Relatorio }) {
+  return (
+    <section aria-label={`Seu resultado de ${mes}`} className="relative overflow-hidden rounded-2xl border border-ouro/50 bg-destaque-suave p-5">
+      <p className="flex items-center gap-2 font-estencil text-[11px] uppercase tracking-[.18em] text-ouro">
+        <Medal className="size-4" aria-hidden />
+        Seu resultado de {mes}
+      </p>
+      <h2 className="mt-1 text-xl font-extrabold leading-tight">{relatorio.titulo}</h2>
+      <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+        {relatorio.posicoes.map((p) => (
+          <div key={p.ranking} className="rounded-xl border border-borda bg-superficie px-3 py-2">
+            <dt className="text-[11px] font-extrabold uppercase tracking-[.08em] text-suave">{p.ranking}</dt>
+            <dd className="font-estencil text-lg tabular-nums">{p.texto}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-3 space-y-2 text-sm leading-relaxed">
+        {relatorio.paragrafos.map((p) => (
+          <p key={p}>{p}</p>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Linha({ linha, eu, valor }: { linha: LinhaRanking; eu: boolean; valor: { grande: string; pequeno: string; detalhe?: string } }) {
-  const patente = patenteDe(linha.resolvidas).atual;
+  const patente = patenteDe(linha.resolvidasTotal).atual;
   return (
     <li className={cn("flex items-center gap-3 border-t border-borda px-4 py-3 first:border-t-0", eu && "bg-marca-suave")}>
       <span className="grid w-8 shrink-0 place-items-center font-estencil text-sm tabular-nums text-suave">

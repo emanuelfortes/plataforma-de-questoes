@@ -11,8 +11,8 @@ import { DESLOCAMENTO_MS, diaLocal, inicioDoDiaLocal } from "@/lib/datas";
 
 /** Plano grátis do Turso: linhas gravadas por mês. */
 export const COTA_ESCRITAS_MES = 10_000_000;
-/** Cada questão resolvida grava até 3 linhas: a resposta, o status da questão e o placar do ranking. */
-export const ESCRITAS_POR_RESPOSTA = 3;
+/** Cada questão resolvida grava até 4 linhas: a resposta, o status da questão e o placar do ranking (geral e do mês). */
+export const ESCRITAS_POR_RESPOSTA = 4;
 /** Quantas questões resolvidas cabem no mês dentro da cota (arredondado para baixo). */
 export const RESPOSTAS_POR_MES = Math.floor(COTA_ESCRITAS_MES / ESCRITAS_POR_RESPOSTA);
 

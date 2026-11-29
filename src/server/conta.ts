@@ -6,6 +6,8 @@ import {
   monitores,
   pagamentos,
   placar,
+  placarMes,
+  rankingMensal,
   questoes,
   reportes,
   respostas,
@@ -28,6 +30,8 @@ export async function apagarDadosDeEstudo(usuarioId: string) {
     db.delete(statusQuestao).where(eq(statusQuestao.usuarioId, usuarioId)),
     db.delete(revisoesFlashcard).where(eq(revisoesFlashcard.usuarioId, usuarioId)),
     db.delete(placar).where(eq(placar.usuarioId, usuarioId)),
+    db.delete(placarMes).where(eq(placarMes.usuarioId, usuarioId)),
+    db.delete(rankingMensal).where(eq(rankingMensal.usuarioId, usuarioId)),
   ]);
 }
 

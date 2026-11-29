@@ -5,7 +5,8 @@ import { createEmptyCard, fsrs, type Card, type Grade } from "ts-fsrs";
 import { z } from "zod";
 import { db } from "@/db";
 import { suspenderPorReporte } from "@/db/aprovacao";
-import { flashcards, placar, reportes, respostas, revisoesFlashcard, statusQuestao } from "@/db/schema";
+import { flashcards, placar, placarMes, reportes, respostas, revisoesFlashcard, statusQuestao } from "@/db/schema";
+import { mesLocal } from "@/lib/datas";
 import { SEGUNDOS_CHUTE } from "@/lib/patentes";
 import { LIMITE_GRATIS_DIA } from "@/lib/planos";
 import { exigirUsuario } from "@/lib/sessao";
@@ -99,6 +100,14 @@ export async function responderQuestao(
             },
           })
           .returning({ sequencia: placar.sequencia }),
+        // Ranking do mês (zera no dia 1º): a mesma resposta conta no mês em que foi dada (fuso de Brasília).
+        db
+          .insert(placarMes)
+          .values({ mes: mesLocal(agora), usuarioId: usuario.id, resolvidas: 1, acertos: correta ? 1 : 0, atualizadoEm: agora })
+          .onConflictDoUpdate({
+            target: [placarMes.mes, placarMes.usuarioId],
+            set: { resolvidas: sql`${placarMes.resolvidas} + 1`, acertos: sql`${placarMes.acertos} + ${correta ? 1 : 0}`, atualizadoEm: agora },
+          }),
       ];
 
   // batch = uma ida ao banco e atômico no libSQL.

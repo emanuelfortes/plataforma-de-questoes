@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { cobrancaAtiva, sincronizarTodas } from "@/server/assinatura";
 import { dispararAvisosSimulados } from "@/server/avisos-simulado";
+import { dispararRelatoriosRanking } from "@/server/ranking-mensal";
 
 // Conferência diária das assinaturas no Mercado Pago (agendada em vercel.json).
 // A Vercel chama com "Authorization: Bearer <CRON_SECRET>"; sem o segredo certo, nada roda.
@@ -20,6 +21,8 @@ export async function GET(requisicao: Request) {
   }
   // Reserva do aviso de simulado liberado (o disparo principal é a primeira visita a /simulados).
   await dispararAvisosSimulados();
+  // Fecha o ranking do mês que acabou e manda um lote de relatórios (o resto sai nas visitas a /ranking e /estudar).
+  await dispararRelatoriosRanking();
   if (!cobrancaAtiva()) return Response.json({ ok: true, motivo: "cobrança desligada" });
   const resultado = await sincronizarTodas();
   return Response.json({ ok: true, ...resultado });

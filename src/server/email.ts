@@ -2,6 +2,7 @@ import "server-only";
 import nodemailer from "nodemailer";
 import { linkWhatsapp, whatsappFormatado } from "@/lib/legal";
 import { NOME_PLATAFORMA } from "@/lib/marca";
+import type { Relatorio } from "@/lib/relatorio-ranking";
 import { ADICIONAL_ELITE, ASSINATURA, CARTAO_LIGADO, ELITE, PIX_LIGADO, PROMOCAO, formatarReais } from "@/lib/planos";
 
 // Envio de e-mail. Usa o primeiro serviço configurado:
@@ -296,5 +297,33 @@ export function emailSimuladoLiberado(nome: string, publico: PublicoAviso, d: Da
     assunto: `Simulado ${d.concurso} liberado: participe com a ${ELITE.nome}`,
     html: modelo("Simulado liberado na Tropa de Elite", [ola, liberado, convite], { rotulo, url: d.url }, rodape, quadro),
     texto: [`Olá, ${nome}!`, liberado.replace(/<\/?strong>/g, ""), convite.replace(/<\/?strong>/g, ""), d.url, rodape].join("\n\n"),
+  };
+}
+
+/** Relatório do mês no ranking (src/server/ranking-mensal.ts): posições num quadro e o feedback. */
+export function emailRelatorioRanking(nome: string, mes: string, r: Relatorio, url: string): Omit<Email, "para"> {
+  const fonte = "font-family:Arial,Helvetica,sans-serif";
+  const ola = `Olá, ${escapar(nome)}!`;
+  const intro = `O ranking de ${mes} fechou. Veja como você terminou:`;
+  const linhas = r.posicoes
+    .map(
+      (p) => `<tr>
+    <td style="padding:14px 16px;border-top:1px solid #3a3a3a"><p style="margin:0;font-size:14px;font-weight:bold;color:#ffffff;${fonte}">${escapar(p.ranking)}</p></td>
+    <td align="right" style="padding:14px 16px;border-top:1px solid #3a3a3a"><p style="margin:0;font-size:18px;font-weight:bold;color:${COR.destaque};${fonte}">${escapar(p.texto)}</p></td>
+  </tr>`,
+    )
+    .join("");
+  const quadro = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border-radius:12px;overflow:hidden;background:${COR.fundo}">
+    <tr><td colspan="2" style="padding:14px 16px 12px"><p style="margin:0;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:${COR.destaque};${fonte}">Ranking de ${escapar(mes)}</p></td></tr>
+    ${linhas}
+  </table>`;
+  const corpo = r.paragrafos
+    .map((p) => `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:${COR.texto};${fonte}">${escapar(p)}</p>`)
+    .join("");
+  const rodape = "Você recebe este relatório porque resolveu questões na plataforma neste mês. O ranking zera todo dia 1º.";
+  return {
+    assunto: `🎖️ ${r.titulo}`,
+    html: modelo(escapar(r.titulo), [ola, intro], { rotulo: "Ver o ranking", url }, rodape, quadro + corpo),
+    texto: [`Olá, ${nome}!`, intro, ...r.posicoes.map((p) => `${p.ranking}: ${p.texto}`), ...r.paragrafos, url, rodape].join("\n\n"),
   };
 }

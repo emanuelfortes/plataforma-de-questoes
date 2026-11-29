@@ -87,3 +87,41 @@ export const placar = sqliteTable(
   },
   (t) => [index("placar_resolvidas").on(t.resolvidas)],
 );
+
+// Placar do mês (fuso de Brasília): o ranking é do mês e zera no dia 1º. Mesma regra do placar (só a primeira
+// tentativa de cada questão, sem chute), gravado junto em responderQuestao. Os meses passados ficam guardados.
+// A patente e a sequência de acertos continuam no "placar" (carreira inteira).
+export const placarMes = sqliteTable(
+  "placar_mes",
+  {
+    /** "2026-11" (mês no fuso de Brasília, mesLocal em src/lib/datas.ts). */
+    mes: text("mes").notNull(),
+    usuarioId: text("usuario_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    resolvidas: integer("resolvidas").notNull().default(0),
+    acertos: integer("acertos").notNull().default(0),
+    atualizadoEm: integer("atualizado_em", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mes, t.usuarioId] })],
+);
+
+// Resultado final de cada mês (gravado uma vez, no fechamento: src/server/ranking-mensal.ts). Fonte do relatório
+// do aluno (e-mail e /ranking). Posição nula = não entrou naquele ranking (no Bom de Mira, abaixo do mínimo).
+export const rankingMensal = sqliteTable(
+  "ranking_mensal",
+  {
+    mes: text("mes").notNull(),
+    usuarioId: text("usuario_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    resolvidas: integer("resolvidas").notNull(),
+    acertos: integer("acertos").notNull(),
+    posicaoFuzil: integer("posicao_fuzil"),
+    participantesFuzil: integer("participantes_fuzil").notNull(),
+    posicaoMira: integer("posicao_mira"),
+    participantesMira: integer("participantes_mira").notNull(),
+    fechadoEm: integer("fechado_em", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mes, t.usuarioId] })],
+);

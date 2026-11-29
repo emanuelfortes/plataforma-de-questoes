@@ -1,14 +1,16 @@
-import { ArrowRight, BookMarked, BookOpenCheck, FileClock, Layers, Lock, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookMarked, BookOpenCheck, FileClock, Layers, Lock, Medal, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { after } from "next/server";
 import { ArvoreEstudo } from "@/components/estudar/arvore-estudo";
 import { InstalarApp } from "@/components/instalar-app";
 import { COR_AREA, type ChaveCor } from "@/lib/cores-area";
-import { DESLOCAMENTO_MS } from "@/lib/datas";
+import { DESLOCAMENTO_MS, diaDoMesLocal, mesAnterior, mesLocal, nomeDoMes } from "@/lib/datas";
 import { lerDificuldades, lerFiltroStatus, lerId, lerIds, lerTipoQuestao } from "@/lib/filtros";
 import { exigirUsuario } from "@/lib/sessao";
 import { cn, formatarNumero } from "@/lib/utils";
 import { temAcessoCompleto, temElite } from "@/server/assinatura";
+import { dispararRelatoriosRanking, garantirFechamento, resultadoDoMes } from "@/server/ranking-mensal";
 import { listarProximosSimulados } from "@/server/simulados";
 import { arvoreDeEstudo, temCertoErrado, totaisPorTipo, type TipoEstudo } from "@/server/estudar";
 
@@ -106,12 +108,17 @@ export default async function PaginaEstudar({ searchParams }: { searchParams: Pa
 
   // Passo 1: por onde estudar. Cada parte tem a sua cor (src/lib/cores-area.ts).
   if (!tipo) {
-    const [totais, acessoCompleto, elite, proximos] = await Promise.all([
+    // Primeiros dias do mês: fecha o ranking do mês passado (se ainda não fechou), avisa o resultado aqui e manda
+    // os relatórios por e-mail depois da página.
+    const inicioDoMes = diaDoMesLocal() <= 7;
+    const [totais, acessoCompleto, elite, proximos, passado] = await Promise.all([
       totaisPorTipo(),
       temAcessoCompleto(usuario),
       temElite(usuario),
       listarProximosSimulados(),
+      inicioDoMes ? garantirFechamento().then((m) => resultadoDoMes(usuario.id, m)).catch(() => null) : null,
     ]);
+    if (inicioDoMes) after(dispararRelatoriosRanking);
     const proximo = proximos[0];
     const cartoes: Cartao[] = [
       {
@@ -154,6 +161,21 @@ export default async function PaginaEstudar({ searchParams }: { searchParams: Pa
     return (
       <div className="mx-auto max-w-3xl space-y-8">
         <Cabecalho passo="Estudar" titulo="Como você quer estudar hoje?" />
+        {passado && (
+          <Link
+            href="/ranking"
+            className="flex items-center gap-3 rounded-2xl border border-ouro/50 bg-destaque-suave p-4 transition-colors hover:border-ouro"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-superficie text-ouro">
+              <Medal className="size-5" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-extrabold">Saiu o seu resultado de {nomeDoMes(mesAnterior(mesLocal()))}</span>
+              <span className="block text-sm text-suave">{passado.relatorio.titulo}</span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-ouro" aria-hidden />
+          </Link>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           {cartoes.map((c) => (
             <CartaoEntrada key={c.chave} {...c} />

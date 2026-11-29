@@ -30,3 +30,32 @@ export function rotuloDia(iso: string) {
 export function inicioDoDiaLocal(data: Date = new Date()) {
   return new Date(Date.parse(`${diaLocal(data)}T00:00:00Z`) - DESLOCAMENTO_MS);
 }
+
+const NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+/** Mês AAAA-MM no fuso de Brasília (chave do ranking do mês). */
+export function mesLocal(data: Date = new Date()) {
+  return diaLocal(data).slice(0, 7);
+}
+
+/** "2026-12" vira "2026-11". */
+export function mesAnterior(mes: string) {
+  const [ano, m] = mes.split("-").map(Number) as [number, number];
+  return m === 1 ? `${ano - 1}-12` : `${ano}-${String(m - 1).padStart(2, "0")}`;
+}
+
+/** "2026-11" vira "2026-12". */
+export function mesSeguinte(mes: string) {
+  const [ano, m] = mes.split("-").map(Number) as [number, number];
+  return m === 12 ? `${ano + 1}-01` : `${ano}-${String(m + 1).padStart(2, "0")}`;
+}
+
+/** "2026-11" vira "novembro". */
+export function nomeDoMes(mes: string) {
+  return NOMES_MES[Number(mes.slice(5, 7)) - 1] ?? mes;
+}
+
+/** Dia do mês hoje (1 a 31) no fuso de Brasília. */
+export function diaDoMesLocal(data: Date = new Date()) {
+  return Number(diaLocal(data).slice(8, 10));
+}
