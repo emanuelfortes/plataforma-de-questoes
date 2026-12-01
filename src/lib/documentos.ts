@@ -16,6 +16,10 @@ export function cpfValido(texto: string) {
 }
 
 /** Celular ou fixo com DDD: 10 ou 11 dígitos, sem o 55. */
+/** "85999999999" vira "(85) 99999-9999" (também serve de máscara enquanto se digita). */
+export const formatarCelular = (texto: string) =>
+  soDigitos(texto).slice(0, 11).replace(/^(d{2})(d)/, "($1) $2").replace(/(d)(d{4})$/, "$1-$2");
+
 export const telefoneValido = (texto: string) => /^[1-9]{2}9?\d{8}$/.test(soDigitos(texto));
 
 export const cepValido = (texto: string) => /^\d{8}$/.test(soDigitos(texto));

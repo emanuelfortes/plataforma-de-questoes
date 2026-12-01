@@ -24,7 +24,8 @@ export default function PaginaPrivacidade() {
       <h2>2. Quais dados coletamos</h2>
       <ul>
         <li>
-          <strong>Cadastro:</strong> nome, e-mail e senha. A senha é guardada de forma criptografada (nem nós
+          <strong>Cadastro:</strong> nome, e-mail, celular e senha. O celular serve só para a equipe falar com você se houver
+          algum problema na conta ou no pagamento (não é usado para propaganda nem passado a terceiros). A senha é guardada de forma criptografada (nem nós
           conseguimos lê-la).
         </li>
         <li>
@@ -48,7 +49,7 @@ export default function PaginaPrivacidade() {
           guardamos esses dados.
         </li>
       </ul>
-      <p>Fora isso, não coletamos documentos, endereço, telefone, números de cartão nem dados sensíveis.</p>
+      <p>Fora isso, não coletamos documentos, endereço, números de cartão nem dados sensíveis.</p>
 
       <h2>3. Para que usamos</h2>
       <ul>

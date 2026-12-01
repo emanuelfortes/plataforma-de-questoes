@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BotaoMonitor } from "@/components/admin/botao-monitor";
 import { CabecalhoPagina, CardMetrica, classeCabecalhoTabela, Secao, Selo } from "@/components/admin/kit";
+import { formatarCelular } from "@/lib/documentos";
 import { LIMITE_GRATIS_DIA } from "@/lib/planos";
 import { cn, formatarNumero } from "@/lib/utils";
 import {
@@ -107,7 +108,7 @@ export default async function PaginaPessoas({ searchParams }: { searchParams: Pa
             <input
               name="q"
               defaultValue={busca}
-              placeholder="Buscar por nome ou e-mail"
+              placeholder="Buscar por nome, e-mail ou celular"
               className="h-10 min-w-0 flex-1 rounded-lg border border-borda bg-camada px-3 text-sm placeholder:text-suave focus-visible:outline-2 focus-visible:outline-marca"
             />
             <button type="submit" className="h-10 rounded-lg bg-marca px-4 text-sm font-bold text-sobre-marca hover:bg-marca-forte">
@@ -141,6 +142,16 @@ export default async function PaginaPessoas({ searchParams }: { searchParams: Pa
                         {p.email}
                         {!p.emailConfirmado && " · e-mail não confirmado"}
                       </span>
+                      {p.telefone && (
+                        <a
+                          href={`https://wa.me/55${p.telefone}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block text-xs font-bold text-marca-clara hover:underline"
+                        >
+                          {formatarCelular(p.telefone)}
+                        </a>
+                      )}
                     </td>
                     <td className="px-3">
                       <Selo tom={TOM_SITUACAO[p.situacao]}>{ROTULO_SITUACAO[p.situacao]}</Selo>

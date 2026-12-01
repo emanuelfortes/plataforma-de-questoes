@@ -3,6 +3,7 @@ import { count, desc, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { assinaturas, contagens, monitores, statusQuestao, user } from "@/db/schema";
 import { ehAdmin } from "@/lib/admin";
+import { soDigitos } from "@/lib/documentos";
 
 // Dados da área do dono sobre as pessoas da plataforma. A tabela de usuários é pequena
 // (milhares, não milhões), então a classificação é feita em memória.
@@ -60,6 +61,7 @@ async function todasAsPessoas() {
         id: user.id,
         nome: user.name,
         email: user.email,
+        telefone: user.telefone,
         emailConfirmado: user.emailVerified,
         criadoEm: user.createdAt,
       })
@@ -103,7 +105,10 @@ export async function listarPessoas({ filtro, busca, pagina }: { filtro: FiltroP
   const filtradas = (await todasAsPessoas()).filter(
     (p) =>
       (filtro === "todos" || p.situacao === filtro) &&
-      (!termo || p.nome.toLowerCase().includes(termo) || p.email.toLowerCase().includes(termo)),
+      (!termo ||
+        p.nome.toLowerCase().includes(termo) ||
+        p.email.toLowerCase().includes(termo) ||
+        (!!p.telefone && !!soDigitos(termo) && p.telefone.includes(soDigitos(termo)))),
   );
   const daPagina = filtradas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
 

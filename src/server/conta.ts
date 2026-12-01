@@ -41,6 +41,7 @@ export async function exportarDados(usuarioId: string) {
     .select({
       nome: user.name,
       email: user.email,
+      telefone: user.telefone,
       emailConfirmado: user.emailVerified,
       criadoEm: user.createdAt,
     })

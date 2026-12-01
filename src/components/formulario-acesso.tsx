@@ -8,6 +8,7 @@ import { useState, useTransition } from "react";
 import { CampoSenha, classeCampo } from "@/components/campo-senha";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
+import { formatarCelular, soDigitos, telefoneValido } from "@/lib/documentos";
 import { traduzirErroAuth } from "@/lib/erros-auth";
 import { NomeMarca } from "./nome-marca";
 import { BotaoTema } from "@/components/botao-tema";
@@ -57,12 +58,18 @@ export function FormularioAcesso({ modo, aviso, volta }: { modo: "entrar" | "cad
   const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, iniciar] = useTransition();
+  const [telefoneDigitado, setTelefoneDigitado] = useState("");
 
   function enviar(dados: FormData) {
     setErro(null);
     const email = String(dados.get("email") ?? "").trim();
     const senha = String(dados.get("senha") ?? "");
     const nome = String(dados.get("nome") ?? "").trim();
+    const telefone = soDigitos(String(dados.get("telefone") ?? ""));
+    if (modo === "cadastrar" && !telefoneValido(telefone)) {
+      setErro("Confira o celular com DDD, por exemplo (85) 99999-9999.");
+      return;
+    }
     if (modo === "cadastrar" && senha !== String(dados.get("confirmacao") ?? "")) {
       setErro("As senhas não são iguais. Digite a mesma senha nos dois campos.");
       return;
@@ -72,7 +79,7 @@ export function FormularioAcesso({ modo, aviso, volta }: { modo: "entrar" | "cad
       const { error } =
         modo === "entrar"
           ? await authClient.signIn.email({ email, password: senha })
-          : await authClient.signUp.email({ email, password: senha, name: nome, callbackURL: "/conta" });
+          : await authClient.signUp.email({ email, password: senha, name: nome, telefone, callbackURL: "/conta" });
       if (error) {
         setErro(traduzirErroAuth(error, modo === "entrar" ? "E-mail ou senha incorretos." : "Não foi possível criar a conta."));
         return;
@@ -109,6 +116,23 @@ export function FormularioAcesso({ modo, aviso, volta }: { modo: "entrar" | "cad
           <span className={rotulo}>E-mail</span>
           <input name="email" type="email" required autoComplete="email" className={classeCampo} />
         </label>
+        {modo === "cadastrar" && (
+          <label className="block space-y-1.5">
+            <span className={rotulo}>Celular (WhatsApp)</span>
+            <input
+              name="telefone"
+              type="tel"
+              required
+              inputMode="tel"
+              autoComplete="tel-national"
+              placeholder="(85) 99999-9999"
+              value={telefoneDigitado}
+              onChange={(e) => setTelefoneDigitado(formatarCelular(e.target.value))}
+              className={classeCampo}
+            />
+            <p className="text-xs text-suave">Só para falarmos com você se houver algum problema na sua conta.</p>
+          </label>
+        )}
         <div className="space-y-1.5">
           <div className="flex items-baseline justify-between">
             <label htmlFor="senha" className={rotulo}>Senha</label>

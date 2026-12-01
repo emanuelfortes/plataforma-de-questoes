@@ -3,6 +3,7 @@ import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { db } from "@/db";
+import { soDigitos, telefoneValido } from "@/lib/documentos";
 import { account, rateLimit, session, user, verification } from "@/db/schema";
 import { cancelarAssinaturasDoUsuario } from "@/server/assinatura";
 import { apagarDadosDeEstudo } from "@/server/conta";
@@ -46,6 +47,10 @@ export const auth = betterAuth({
     },
   },
   user: {
+    // Celular para a equipe entrar em contato (sem verificação). Obrigatório só no cadastro novo (databaseHooks).
+    additionalFields: {
+      telefone: { type: "string", required: false, input: true },
+    },
     deleteUser: {
       enabled: true,
       beforeDelete: async (usuario) => {
@@ -59,6 +64,20 @@ export const auth = betterAuth({
           });
         }
         await apagarDadosDeEstudo(usuario.id);
+      },
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        // O formulário já confere; aqui vale para quem chamar a API direto. Guarda só os dígitos.
+        before: async (novo) => {
+          const telefone = typeof novo.telefone === "string" ? soDigitos(novo.telefone) : "";
+          if (!telefoneValido(telefone)) {
+            throw new APIError("BAD_REQUEST", { message: "Informe um celular válido com DDD." });
+          }
+          return { data: { ...novo, telefone } };
+        },
       },
     },
   },
