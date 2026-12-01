@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AbrirNoNavegador } from "@/components/abrir-no-navegador";
 import { BotaoAssinar, BotaoCancelar, BotaoTrocarPlano } from "@/components/assinatura/botoes";
 import { FormularioCartao } from "@/components/assinatura/formulario-cartao";
 import { FormularioCartaoEfi } from "@/components/assinatura/formulario-cartao-efi";
@@ -126,6 +127,9 @@ export default async function PaginaAssinatura({
           {liberado ? "Você é assinante." : "Estude sem limite."}
         </h1>
       </div>
+
+      {/* Dentro do Instagram (ou outro app): botão para pagar no navegador do celular. */}
+      {a?.status !== "authorized" && <AbrirNoNavegador />}
 
       {a?.status === "authorized" && (
         <Card className="space-y-4 border-acerto/40 bg-acerto-suave p-6">

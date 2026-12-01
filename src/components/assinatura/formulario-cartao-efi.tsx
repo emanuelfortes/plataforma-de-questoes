@@ -3,6 +3,7 @@
 import { Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentProps, type FormEvent } from "react";
+import { navegadorDeApp } from "@/components/abrir-no-navegador";
 import { classeCampo } from "@/components/campo-senha";
 import { Button } from "@/components/ui/button";
 import { cepValido, cpfValido, soDigitos, telefoneValido, UFS } from "@/lib/documentos";
@@ -34,11 +35,6 @@ const mascaras: Partial<Record<keyof Campos, (v: string) => string>> = {
   cep: (v) => soDigitos(v).slice(0, 8).replace(/^(\d{5})(\d)/, "$1-$2"),
   uf: (v) => v.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2),
 };
-
-/** Navegador interno de app (Instagram, WhatsApp...): o script do antifraude costuma falhar nele. */
-function navegadorDeApp() {
-  return /Instagram|FBAN|FBAV|FB_IAB|FBIOS|WhatsApp|TikTok|musical_ly|BytedanceWebview|Line\/|Snapchat|Twitter/i.test(navigator.userAgent);
-}
 
 /** Mensagem quando o cartão não vira token (dados do cartão, ou o Safari bloqueando o antifraude). */
 function mensagemFalhaToken(bloqueado: boolean, detalhe?: string) {
@@ -191,17 +187,17 @@ export function FormularioCartaoEfi({
     );
   }
 
+  // O botão para abrir no navegador fica no topo da página (AbrirNoNavegador); aqui só o lembrete, já no formulário.
   const avisoApp = dentroDeApp && (
     <p className="rounded-xl border border-destaque/40 bg-destaque-suave p-3 text-sm leading-relaxed">
-      <strong className="text-destaque">Você abriu o site dentro de um app.</strong> Para pagar no cartão, abra no Chrome ou no Safari
-      (toque nos três pontinhos e em &quot;Abrir no navegador&quot;).{PIX_LIGADO && " Ou pague com Pix logo abaixo, que libera na hora."}
+      <strong className="text-destaque">Você está no navegador de um app.</strong> Aqui o banco costuma recusar o cartão: suba até o
+      topo da página e toque em &quot;Abrir no navegador&quot;.{PIX_LIGADO && " Ou pague com Pix logo abaixo, que libera na hora."}
     </p>
   );
 
   if (!aberto) {
     return (
       <div className="space-y-3">
-        {avisoApp}
         <Button tamanho="grande" className="w-full shadow-lg shadow-marca/30 sm:w-auto sm:px-10" onClick={() => setAberto(true)}>
           {rotulo}
         </Button>

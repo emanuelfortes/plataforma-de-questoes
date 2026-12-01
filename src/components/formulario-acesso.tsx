@@ -53,7 +53,7 @@ export function CaixaAcesso({
   );
 }
 
-export function FormularioAcesso({ modo, aviso }: { modo: "entrar" | "cadastrar"; aviso?: string }) {
+export function FormularioAcesso({ modo, aviso, volta }: { modo: "entrar" | "cadastrar"; aviso?: string; volta?: string }) {
   const router = useRouter();
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, iniciar] = useTransition();
@@ -77,7 +77,8 @@ export function FormularioAcesso({ modo, aviso }: { modo: "entrar" | "cadastrar"
         setErro(traduzirErroAuth(error, modo === "entrar" ? "E-mail ou senha incorretos." : "Não foi possível criar a conta."));
         return;
       }
-      router.push("/estudar");
+      // Veio de "Abrir no navegador" (ou de outra página que pediu login): volta para lá. O destino já foi conferido.
+      router.push(volta ?? "/estudar");
       router.refresh();
     });
   }
@@ -90,9 +91,9 @@ export function FormularioAcesso({ modo, aviso }: { modo: "entrar" | "cadastrar"
       subtitulo={modo === "entrar" ? "Bem-vindo de volta" : "Criar conta"}
       rodape={
         modo === "entrar" ? (
-          <>Não tem conta? <Link href="/cadastrar" className="font-extrabold text-destaque hover:underline">Cadastre-se</Link></>
+          <>Não tem conta? <Link href={volta ? `/cadastrar?volta=${encodeURIComponent(volta)}` : "/cadastrar"} className="font-extrabold text-destaque hover:underline">Cadastre-se</Link></>
         ) : (
-          <>Já tem conta? <Link href="/entrar" className="font-extrabold text-destaque hover:underline">Entrar</Link></>
+          <>Já tem conta? <Link href={volta ? `/entrar?volta=${encodeURIComponent(volta)}` : "/entrar"} className="font-extrabold text-destaque hover:underline">Entrar</Link></>
         )
       }
     >
