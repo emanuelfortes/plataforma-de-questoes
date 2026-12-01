@@ -5,6 +5,7 @@ import { BotaoAssinar, BotaoCancelar, BotaoTrocarPlano } from "@/components/assi
 import { FormularioCartao } from "@/components/assinatura/formulario-cartao";
 import { FormularioCartaoEfi } from "@/components/assinatura/formulario-cartao-efi";
 import { PagamentoPix } from "@/components/assinatura/pagamento-pix";
+import { variantesBotao } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   ADICIONAL_ELITE,
@@ -35,6 +36,7 @@ import {
   eliteLiberado,
   podeReativar,
   pausaDoCartao,
+  cupomValido,
   precoDoPix,
   sincronizarAssinatura,
   situacaoDoAluno,
@@ -59,10 +61,13 @@ const CARTAO_NO_SITE = true;
 export default async function PaginaAssinatura({
   searchParams,
 }: {
-  searchParams: Promise<{ preapproval_id?: string }>;
+  searchParams: Promise<{ preapproval_id?: string; cupom?: string }>;
 }) {
   const usuario = await exigirUsuario();
-  const { preapproval_id } = await searchParams;
+  const { preapproval_id, cupom: cupomDigitado } = await searchParams;
+  // Cupom da Black Friday (?cupom=...): o preço promocional depois do fim dela. O servidor confere de novo ao cobrar.
+  const textoCupom = typeof cupomDigitado === "string" ? cupomDigitado.trim().slice(0, 40) : "";
+  const cupom = cupomValido(textoCupom) ? textoCupom.toUpperCase() : undefined;
 
   if (!cobrancaAtiva()) {
     return (
@@ -99,8 +104,8 @@ export default async function PaginaAssinatura({
     assinaturaDoUsuario(usuario.id),
     situacaoDoAluno(usuario),
     // Quem vem do Pix mantém o preço que pagava (no Pix e no cartão); os outros, o preço de hoje.
-    precoDoPix(usuario.id, "basico"),
-    precoDoPix(usuario.id, "elite"),
+    precoDoPix(usuario.id, "basico", cupom),
+    precoDoPix(usuario.id, "elite", cupom),
     pausaDoCartao(),
   ]);
   const liberado = acessoLiberado(a);
@@ -219,6 +224,30 @@ export default async function PaginaAssinatura({
               mantiver a assinatura.
             </p>
           )}
+          {!promocao && cartaoEfi && (
+            <div className="space-y-2">
+              <form action="/assinatura" className="flex items-center gap-2 rounded-2xl border border-borda bg-superficie p-2 pl-4">
+                <input
+                  name="cupom"
+                  defaultValue={textoCupom}
+                  placeholder="Tem um cupom?"
+                  aria-label="Cupom de desconto"
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  className="h-11 min-w-0 flex-1 bg-transparent text-base uppercase placeholder:normal-case placeholder:text-suave focus:outline-none"
+                />
+                <button type="submit" className={variantesBotao({ variante: "contorno", className: "shrink-0" })}>
+                  Aplicar
+                </button>
+              </form>
+              {cupom && (
+                <p className="rounded-xl border border-acerto/40 bg-acerto-suave px-4 py-3 text-sm font-bold text-acerto">
+                  Cupom {cupom} aplicado: preço da Black Friday, para sempre enquanto mantiver a assinatura.
+                </p>
+              )}
+              {textoCupom && !cupom && <p className="text-sm font-bold text-erro">Cupom inválido ou expirado.</p>}
+            </div>
+          )}
           {(["basico", "elite"] as const).map((plano) => (
             <CartaoPlano
               key={plano}
@@ -228,6 +257,7 @@ export default async function PaginaAssinatura({
               renovando={!!a && ehPix(a.id) && liberado}
               chavePublica={chavePublica}
               cartaoEfi={cartaoEfi}
+              cupom={cupom}
               pausaCartao={pausaCartao}
               email={usuario.email}
               rotulo={a?.status === "pending" && !ehPix(a.id) ? "Concluir pagamento" : `Assinar por ${formatarReais(plano === "elite" ? pixElite : pixBasico)}/mês`}
@@ -270,6 +300,7 @@ function CartaoPlano({
   renovando,
   chavePublica,
   cartaoEfi,
+  cupom,
   pausaCartao,
   email,
   rotulo,
@@ -281,6 +312,8 @@ function CartaoPlano({
   renovando: boolean;
   chavePublica?: string;
   cartaoEfi: CartaoEfi;
+  /** Cupom válido (já conferido): vai junto no pagamento do cartão. */
+  cupom?: string;
   /** Recusa recente do antifraude neste aparelho: até quando o cartão fica pausado (ver pausaDoCartao). */
   pausaCartao: Date | null;
   email: string;
@@ -332,7 +365,7 @@ function CartaoPlano({
       </ul>
       {/* Com a Public Key, o cartão é digitado aqui (checkout transparente); sem ela, vai para o Mercado Pago. */}
       {!CARTAO_LIGADO ? null : cartaoEfi ? (
-        <FormularioCartaoEfi {...cartaoEfi} rotulo={rotulo} plano={plano} />
+        <FormularioCartaoEfi {...cartaoEfi} rotulo={rotulo} plano={plano} cupom={cupom} />
       ) : pausaCartao ? (
         <p className="rounded-xl border border-erro/40 bg-erro-suave p-4 text-sm leading-relaxed">
           <strong className="text-erro">O Mercado Pago recusou o cartão por segurança.</strong> Tentar de novo agora

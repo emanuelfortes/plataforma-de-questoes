@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { db } from "@/db";
 import { assinaturas, monitores, pagamentos, respostas, user } from "@/db/schema";
 import { DESLOCAMENTO_SQLITE, inicioDoDiaLocal } from "@/lib/datas";
-import { DIAS_PIX, formatarReais, PLANOS, precoDoPlano, PREFIXO_PIX, PREFIXO_REFERENCIA, valorAoTrocar, valorEhElite, type Plano } from "@/lib/planos";
+import { DIAS_PIX, formatarReais, PLANOS, precoDoPlano, PREFIXO_PIX, PROMOCAO, PREFIXO_REFERENCIA, valorAoTrocar, valorEhElite, type Plano } from "@/lib/planos";
 import { ehAdmin } from "@/lib/admin";
 import { emailRenovarPix, enviarEmail } from "./email";
 import { efiPixAtivo } from "./efi";
@@ -57,7 +57,7 @@ const data = (iso: string | undefined | null) => (iso ? new Date(iso) : null);
  * ainda tem dias do Pix): a 1ª cobrança cai no dia em que o acesso atual acaba, sem pagar duas vezes. O Elite
  * começa a cobrar na hora (libera os simulados), menos para quem já tinha o Elite (reativação ou Pix do Elite).
  */
-export async function condicoesDaMensal(usuarioId: string, plano: Plano) {
+export async function condicoesDaMensal(usuarioId: string, plano: Plano, cupom?: string) {
   const atual = await assinaturaDoUsuario(usuarioId);
   const mesmoPlano = !!atual && valorEhElite(atual.valorCentavos) === (plano === "elite");
   const reativacao = podeReativar(atual) && mesmoPlano;
@@ -65,7 +65,7 @@ export async function condicoesDaMensal(usuarioId: string, plano: Plano) {
   // Reativar: mesmo plano e mesmo preço; nada é cobrado agora, a 1ª cobrança cai quando o mês pago acaba.
   const comAcesso =
     (plano === "basico" || reativacao || (vemDoPix && mesmoPlano)) && atual?.acessoAte && atual.acessoAte.getTime() > Date.now() + 60 * 60 * 1000;
-  const valor = reativacao ? atual!.valorCentavos / 100 : await precoDoPix(usuarioId, plano);
+  const valor = reativacao ? atual!.valorCentavos / 100 : await precoDoPix(usuarioId, plano, cupom);
   return { valor, inicio: comAcesso ? atual!.acessoAte : null };
 }
 
@@ -333,12 +333,25 @@ async function ultimoPixPago(usuarioId: string) {
  * dia (ou até 7 dias depois de vencer) mantém o preço que já paga, com a Tropa de Elite somada ou tirada; quem
  * volta depois disso, ou nunca pagou Pix, paga o preço de hoje.
  */
-export async function precoDoPix(usuarioId: string, plano: Plano) {
+export async function precoDoPix(usuarioId: string, plano: Plano, cupom?: string) {
   const ultimo = await ultimoPixPago(usuarioId);
-  if (ultimo?.acessoAte && ultimo.acessoAte.getTime() > Date.now() - CARENCIA_PRECO) {
-    return valorAoTrocar(ultimo.valorCentavos, plano) / 100;
-  }
-  return precoDoPlano(plano);
+  const preco =
+    ultimo?.acessoAte && ultimo.acessoAte.getTime() > Date.now() - CARENCIA_PRECO
+      ? valorAoTrocar(ultimo.valorCentavos, plano) / 100
+      : precoDoPlano(plano);
+  // Cupom: o preço da Black Friday mesmo depois dela (fica gravado na assinatura, como na promoção).
+  return cupomValido(cupom) ? Math.min(preco, PROMOCAO[plano]) : preco;
+}
+
+/**
+ * Cupom que dá o preço da Black Friday depois do fim dela (ex.: o pagamento do aluno falhou na última noite).
+ * Os códigos ficam só na Vercel, em CUPONS_PROMOCAO (separados por vírgula), porque o repositório é público.
+ * Quem tem o código pode usar: apague o código da Vercel depois que o aluno assinar.
+ */
+export function cupomValido(codigo: string | null | undefined) {
+  const c = codigo?.trim().toUpperCase();
+  if (!c) return false;
+  return (process.env.CUPONS_PROMOCAO ?? "").split(",").some((x) => x.trim().toUpperCase() === c);
 }
 
 type PagamentoMP = Awaited<ReturnType<Payment["get"]>>;

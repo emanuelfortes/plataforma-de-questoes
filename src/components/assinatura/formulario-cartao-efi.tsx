@@ -74,12 +74,15 @@ export function FormularioCartaoEfi({
   ambiente,
   rotulo,
   plano = "basico",
+  cupom,
 }: {
   /** Identificador de conta da Efí (público). */
   conta: string;
   ambiente: "production" | "sandbox";
   rotulo: string;
   plano?: Plano;
+  /** Cupom já conferido na página (o servidor confere de novo ao cobrar). */
+  cupom?: string;
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
@@ -153,6 +156,7 @@ export function FormularioCartaoEfi({
       const resposta = await assinarCartaoEfi({
         token: r.payment_token,
         plano,
+        cupom,
         nome: c.nome,
         cpf: c.cpf,
         nascimento: c.nascimento,

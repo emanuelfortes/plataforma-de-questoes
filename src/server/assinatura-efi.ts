@@ -266,8 +266,9 @@ export async function assinarComCartaoEfi(
   usuarioId: string,
   dados: { token: string; cliente: ClienteEfi; endereco: EnderecoEfi },
   plano: Plano,
+  cupom?: string,
 ) {
-  const { valor, inicio } = await condicoesDaMensal(usuarioId, plano);
+  const { valor, inicio } = await condicoesDaMensal(usuarioId, plano, cupom);
   const diasGratis = inicio ? Math.ceil((inicio.getTime() - Date.now()) / DIA) : 0;
   const r = await criarAssinaturaCartao({
     nomeItem: PLANOS[plano].descricao,

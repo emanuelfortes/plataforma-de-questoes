@@ -148,6 +148,8 @@ const cartaoEfiSchema = z.object({
   complemento: z.string().trim().max(55).optional(),
   /** O script de antifraude da Efí foi bloqueado no navegador (só para o log). */
   antifraudeBloqueado: z.boolean().optional(),
+  /** Cupom da Black Friday (conferido de novo no servidor, em precoDoPix). */
+  cupom: z.string().trim().max(40).optional(),
 });
 
 /** Mensagem da Efí para o aluno (em português simples). */
@@ -204,6 +206,7 @@ export async function assinarCartaoEfi(entrada: unknown): Promise<ResultadoCarta
         endereco: { street: d.rua, number: d.numero, neighborhood: d.bairro, zipcode: d.cep, city: d.cidade, state: d.uf, complement: d.complemento },
       },
       d.plano,
+      d.cupom,
     );
     revalidatePath("/assinatura");
     return { ok: true, ativa: status === "authorized" };
