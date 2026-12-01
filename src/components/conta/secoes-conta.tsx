@@ -5,7 +5,9 @@ import { useState, useTransition } from "react";
 import { CampoSenha, classeCampo } from "@/components/campo-senha";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitulo } from "@/components/ui/card";
+import { salvarTelefone } from "@/components/aviso-telefone";
 import { authClient } from "@/lib/auth-client";
+import { formatarCelular } from "@/lib/documentos";
 import { traduzirErroAuth } from "@/lib/erros-auth";
 
 type Mensagem = { tipo: "ok" | "erro"; texto: string } | null;
@@ -50,6 +52,48 @@ export function FormularioNome({ nome }: { nome: string }) {
         <Retorno mensagem={mensagem} />
         <Button type="submit" variante="contorno" disabled={enviando}>
           {enviando ? "Salvando..." : "Salvar nome"}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+export function FormularioTelefone({ telefone }: { telefone: string | null }) {
+  const router = useRouter();
+  const [valor, setValor] = useState(telefone ? formatarCelular(telefone) : "");
+  const [mensagem, setMensagem] = useState<Mensagem>(null);
+  const [enviando, iniciar] = useTransition();
+
+  function enviar() {
+    setMensagem(null);
+    iniciar(async () => {
+      const falha = await salvarTelefone(valor);
+      if (falha) return setMensagem({ tipo: "erro", texto: falha });
+      setMensagem({ tipo: "ok", texto: "Celular atualizado." });
+      router.refresh();
+    });
+  }
+
+  return (
+    <Card>
+      <CardTitulo>Seu celular (WhatsApp)</CardTitulo>
+      <p className="mt-1 text-sm text-suave">Só para falarmos com você se houver algum problema na sua conta.</p>
+      <form action={enviar} className="mt-4 space-y-3">
+        <input
+          name="telefone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel-national"
+          placeholder="(85) 99999-9999"
+          aria-label="Celular com DDD"
+          value={valor}
+          onChange={(e) => setValor(formatarCelular(e.target.value))}
+          required
+          className={classeCampo}
+        />
+        <Retorno mensagem={mensagem} />
+        <Button type="submit" variante="contorno" disabled={enviando}>
+          {enviando ? "Salvando..." : "Salvar celular"}
         </Button>
       </form>
     </Card>

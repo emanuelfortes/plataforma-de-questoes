@@ -79,6 +79,17 @@ export const auth = betterAuth({
           return { data: { ...novo, telefone } };
         },
       },
+      update: {
+        // Aviso do layout e Minha conta (authClient.updateUser): mesma conferência; não deixa apagar o número.
+        before: async (dados) => {
+          if (!("telefone" in dados)) return;
+          const telefone = typeof dados.telefone === "string" ? soDigitos(dados.telefone) : "";
+          if (!telefoneValido(telefone)) {
+            throw new APIError("BAD_REQUEST", { message: "Informe um celular válido com DDD." });
+          }
+          return { data: { ...dados, telefone } };
+        },
+      },
     },
   },
   // Só vale em produção. Janela em segundos.

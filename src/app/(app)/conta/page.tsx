@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   ExcluirConta,
   FormularioNome,
+  FormularioTelefone,
   FormularioTrocarSenha,
   MeusDados,
   SairDosOutrosAparelhos,
@@ -75,6 +76,7 @@ export default async function PaginaConta({
       )}
 
       <FormularioNome nome={usuario.name} />
+      <FormularioTelefone telefone={usuario.telefone ?? null} />
       <FormularioTrocarSenha />
       <SairDosOutrosAparelhos />
       <MeusDados />
