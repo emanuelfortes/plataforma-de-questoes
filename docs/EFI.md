@@ -108,6 +108,8 @@ O que já foi pago na Efí continua valendo e sendo conferido.
 - **Troca de plano no cartão** (`PUT /v1/subscription/:id` com `items`): a documentação lista o campo, mas não deixa claro
   se muda o valor das próximas cobranças. Se der erro, a tela mostra "Não foi possível trocar de plano" e o log da Vercel
   traz a resposta da Efí.
-- **Dias grátis** (`trial_days`) para quem reativa ou assina o Basic ainda com acesso pago: confira se a 1ª cobrança
-  fica para o dia certo.
+- **Dias grátis** (`trial_days`) para quem reativa, assina o Basic ou vem do Pix ainda com acesso pago: a Efí cria a
+  1ª cobrança na hora, "aguardando confirmação" (status `waiting`, no painel "Agendada para dd/mm"), e passa o cartão
+  no fim dos dias grátis. Até ela ser paga, o acesso do cartão vai só até a data dela (um mês antes de `next_execution`)
+  mais 2 dias; recusada, acaba na hora (`sincronizarAssinaturaCartaoEfi`).
 - **Campos obrigatórios do titular:** mandamos todos (nome, CPF, e-mail, celular, nascimento e endereço).

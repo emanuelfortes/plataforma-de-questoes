@@ -642,9 +642,13 @@ export async function resumoFaturamento(forma?: FormaPagamento) {
         cobradoEm: pagamentos.cobradoEm,
         nome: user.name,
         email: user.email,
+        // Para a primeira cobrança agendada do cartão (dias grátis): o acesso da assinatura vai até a data dela.
+        acessoAte: assinaturas.acessoAte,
+        assinaturaJaPagou: sql<number>`exists (select 1 from pagamentos b where b.assinatura_id = ${pagamentos.assinaturaId} and b.status = 'approved')`,
       })
       .from(pagamentos)
       .leftJoin(user, eq(user.id, pagamentos.usuarioId))
+      .leftJoin(assinaturas, eq(assinaturas.id, pagamentos.assinaturaId))
       .where(forma ? sql`${formaDaAssinatura} = ${forma}` : undefined)
       .orderBy(desc(pagamentos.cobradoEm))
       .limit(50),

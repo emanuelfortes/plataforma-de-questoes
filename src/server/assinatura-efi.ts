@@ -58,6 +58,16 @@ export function urlsDeAviso() {
 }
 
 /** Datas da API de Cobranças vêm no horário de Brasília sem fuso ("2026-11-08 10:00:00" ou "2026-11-08"). */
+/** Dias de folga do acesso depois da data de uma cobrança do cartão (para a cobrança do dia cair). */
+export const FOLGA_COBRANCA_DIAS = 2;
+
+/** A mesma data um mês antes (a assinatura é mensal: a cobrança anterior à próxima). */
+function umMesAntes(d: Date) {
+  const r = new Date(d);
+  r.setUTCMonth(r.getUTCMonth() - 1);
+  return r;
+}
+
 function dataEfi(texto: string | null | undefined) {
   if (!texto) return null;
   const [dia, hora = "00:00:00"] = texto.trim().split(/[ T]/);
@@ -200,11 +210,19 @@ export async function sincronizarAssinaturaCartaoEfi(subscriptionId: string) {
   // Acesso pago até a próxima cobrança (mais 2 dias para a cobrança do dia cair). Fora de "authorized", mantém o que já era.
   const proxima = dataEfi(s.next_execution);
   // Só a assinatura ativa ganha acesso novo; pendente, pausada ou cancelada mantém só o que já estava pago (ou nada).
-  let acessoAte = status === "authorized" && proxima ? new Date(proxima.getTime() + 2 * DIA) : (nossa?.acessoAte ?? null);
+  let acessoAte = status === "authorized" && proxima ? new Date(proxima.getTime() + FOLGA_COBRANCA_DIAS * DIA) : (nossa?.acessoAte ?? null);
   // Cancelada com a última cobrança estornada ou contestada (arrependimento, chargeback): o acesso acaba agora.
   const ultimaStatus = ultima ? statusDaCobranca(ultima.status) : null;
   if (status === "cancelled" && (ultimaStatus === "refunded" || ultimaStatus === "charged_back")) {
     acessoAte = acessoAte && acessoAte.getTime() < Date.now() ? acessoAte : new Date();
+  }
+  // Nenhuma cobrança paga ainda: a primeira está agendada (dias grátis de quem ainda tinha acesso pago, como o Pix)
+  // ou em análise. O acesso do cartão vai só até a data dela (um mês antes da próxima), não até a próxima; se ela
+  // for recusada, acaba agora. Sem isto, um cartão recusado no fim dos dias grátis ganhava um mês de graça.
+  const pagouAlguma = historico.some((h) => statusDaCobranca(h.status) === "approved");
+  if (!pagouAlguma && status !== "cancelled") {
+    if (ultimaStatus === "rejected") acessoAte = acessoAte && acessoAte.getTime() < Date.now() ? acessoAte : new Date();
+    else if (proxima) acessoAte = new Date(umMesAntes(proxima).getTime() + FOLGA_COBRANCA_DIAS * DIA);
   }
   const agora = new Date();
   const valores = { usuarioId, status, valorCentavos: Math.round(s.value), acessoAte, atualizadaEm: agora };

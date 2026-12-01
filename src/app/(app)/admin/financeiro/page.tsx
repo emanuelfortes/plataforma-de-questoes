@@ -5,6 +5,7 @@ import { CabecalhoPagina, CardMetrica, classeCabecalhoTabela, Secao, Selo } from
 import { formatarReais, PREFIXO_REFERENCIA } from "@/lib/planos";
 import { cn } from "@/lib/utils";
 import { conferirCobrancasPendentes, resumoFaturamento, type FormaPagamento } from "@/server/assinatura";
+import { FOLGA_COBRANCA_DIAS, PREFIXO_CARTAO_EFI } from "@/server/assinatura-efi";
 import { resumoPessoas } from "@/server/pessoas";
 
 export const metadata: Metadata = { title: "Financeiro" };
@@ -20,6 +21,18 @@ const STATUS_PAGAMENTO: Record<string, { rotulo: string; tom: "acerto" | "destaq
 };
 
 const reais = (centavos: number) => formatarReais(centavos / 100);
+
+/**
+ * Primeira cobrança do cartão (Efí) que ainda vai acontecer: quem assinou com acesso pago sobrando (como o Pix)
+ * ganha dias grátis, e a Efí já cria a cobrança "aguardando" até lá. Devolve a data dela (dd/mm) ou null.
+ * O acesso dessa assinatura vai até a data da cobrança mais a folga (sincronizarAssinaturaCartaoEfi).
+ */
+function dataAgendada(p: { status: string; assinaturaId: string; acessoAte: Date | null; assinaturaJaPagou: number }) {
+  if (p.status !== "pending" || !p.assinaturaId.startsWith(PREFIXO_CARTAO_EFI) || Number(p.assinaturaJaPagou) || !p.acessoAte) return null;
+  const data = new Date(p.acessoAte.getTime() - FOLGA_COBRANCA_DIAS * 24 * 60 * 60 * 1000);
+  if (data.getTime() < Date.now() - 12 * 60 * 60 * 1000) return null; // passou da data e não entrou: pendente de verdade
+  return data.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
+}
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 function nomeMes(aaaaMm: string) {
@@ -163,7 +176,10 @@ export default async function PaginaFinanceiro({ searchParams }: { searchParams:
               </thead>
               <tbody>
                 {r.ultimos.map((p) => {
-                  const s = STATUS_PAGAMENTO[p.status] ?? { rotulo: p.status, tom: "neutro" as const };
+                  const agendada = dataAgendada(p);
+                  const s = agendada
+                    ? { rotulo: `Agendada para ${agendada}`, tom: "neutro" as const }
+                    : (STATUS_PAGAMENTO[p.status] ?? { rotulo: p.status, tom: "neutro" as const });
                   return (
                     <tr key={p.id} className="border-t border-borda">
                       <td className="whitespace-nowrap px-4 py-2.5 tabular-nums sm:px-5">
