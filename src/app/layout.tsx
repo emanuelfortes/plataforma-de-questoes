@@ -29,9 +29,10 @@ export const metadata: Metadata = {
     url: "/",
     locale: "pt_BR",
     siteName: NOME_PLATAFORMA,
-    title: `${NOME_PLATAFORMA} | Black Friday: R$ 24,90/mês`,
+    title: `${NOME_PLATAFORMA} | Plano Basic: R$ 29,90/mês`,
     description: "Questões com gabarito comentado, cards inteligentes, ranking e Vade Mecum. Comece grátis: 5 questões por dia.",
-    images: [{ url: "/og-black-friday.jpg", width: 1200, height: 630, alt: `${NOME_PLATAFORMA}: Black Friday` }],
+    // Nome novo a cada troca de arte: o WhatsApp guarda a prévia pelo endereço da imagem.
+    images: [{ url: "/og-plataforma.jpg", width: 1200, height: 630, alt: `${NOME_PLATAFORMA}: Plano Basic por R$ 29,90/mês` }],
   },
   twitter: { card: "summary_large_image" },
 };
