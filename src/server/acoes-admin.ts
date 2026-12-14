@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { criarGravador, lerArquivo, prepararItem, type ExtrasArquivo, type ItemPronto } from "@/db/importacao";
 import { aprovarFlashcards, aprovarQuestoes, rejeitar, resolverReporte } from "@/db/aprovacao";
-import { assuntos, disciplinas, flashcards, monitores, questoes, user } from "@/db/schema";
+import { assuntos, disciplinas, flashcards, monitores, pixLiberado, questoes, user } from "@/db/schema";
 import { chaveNome, semelhanca } from "@/lib/catalogo";
 import { avisosDoLote } from "@/lib/qualidade";
 import type { Dificuldade } from "@/lib/dificuldade";
@@ -264,6 +264,27 @@ export async function definirMonitor(entrada: unknown): Promise<{ ok: boolean; e
   if (!pessoa) return { ok: false, erro: "Pessoa não encontrada." };
   if (monitor) await db.insert(monitores).values({ usuarioId, criadoEm: new Date() }).onConflictDoNothing();
   else await db.delete(monitores).where(eq(monitores.usuarioId, usuarioId));
+  revalidatePath("/admin/pessoas");
+  return { ok: true };
+}
+
+const pixSchema = z.object({ usuarioId: z.string().min(1).max(100), liberado: z.boolean() });
+
+/** Libera ou bloqueia o Pix para uma pessoa (com o Pix desligado para todos; ver pixPermitido). */
+export async function definirPixLiberado(entrada: unknown): Promise<{ ok: boolean; erro?: string }> {
+  await exigirAdmin();
+  const dados = pixSchema.safeParse(entrada);
+  if (!dados.success) return { ok: false, erro: "Pedido inválido." };
+  const { usuarioId, liberado } = dados.data;
+  const [pessoa] = await db.select({ id: user.id }).from(user).where(eq(user.id, usuarioId)).limit(1);
+  if (!pessoa) return { ok: false, erro: "Pessoa não encontrada." };
+  try {
+    if (liberado) await db.insert(pixLiberado).values({ usuarioId, criadoEm: new Date() }).onConflictDoNothing();
+    else await db.delete(pixLiberado).where(eq(pixLiberado.usuarioId, usuarioId));
+  } catch (erro) {
+    console.error("[admin] pix liberado:", erro);
+    return { ok: false, erro: "Falta criar a tabela (scripts/publicacao/pix-liberado.ts)." };
+  }
   revalidatePath("/admin/pessoas");
   return { ok: true };
 }

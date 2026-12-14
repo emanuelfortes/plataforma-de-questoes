@@ -21,6 +21,7 @@ import {
   mudarPlano,
   PAUSA_CARTAO_MINUTOS,
   pausaDoCartao,
+  pixPermitido,
   sincronizarPixPorId,
   type DadosPix,
 } from "./assinatura";
@@ -257,7 +258,8 @@ export type ResultadoPix = { ok: true; pix: DadosPix } | { ok: false; erro: stri
 export async function pagarComPix(entrada: unknown): Promise<ResultadoPix> {
   const usuario = await exigirUsuario();
   const plano = planoSchema.safeParse(entrada);
-  if (!PIX_LIGADO) return { ok: false, erro: "Não aceitamos mais Pix. Assine no cartão de crédito." };
+  // Pix desligado: só quem o dono liberou em /admin/pessoas.
+  if (!(await pixPermitido(usuario.id))) return { ok: false, erro: "Não aceitamos mais Pix. Assine no cartão de crédito." };
   if (!plano.success) return { ok: false, erro: "Plano inválido." };
   if (await mensalAtiva(usuario.id)) return { ok: false, erro: "Sua assinatura no cartão já está ativa." };
   try {

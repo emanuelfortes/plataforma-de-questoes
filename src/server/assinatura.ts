@@ -3,9 +3,9 @@ import { and, between, count, countDistinct, desc, eq, gt, gte, like, ne, or, sq
 import { Invoice, MercadoPagoConfig, Payment, PreApproval } from "mercadopago";
 import { cookies } from "next/headers";
 import { db } from "@/db";
-import { assinaturas, monitores, pagamentos, respostas, user } from "@/db/schema";
+import { assinaturas, monitores, pagamentos, pixLiberado, respostas, user } from "@/db/schema";
 import { DESLOCAMENTO_SQLITE, inicioDoDiaLocal } from "@/lib/datas";
-import { DIAS_PIX, formatarReais, PLANOS, precoDoPlano, PREFIXO_PIX, PROMOCAO, PREFIXO_REFERENCIA, valorAoTrocar, valorEhElite, type Plano } from "@/lib/planos";
+import { DIAS_PIX, formatarReais, PIX_LIGADO, PLANOS, precoDoPlano, PREFIXO_PIX, PROMOCAO, PREFIXO_REFERENCIA, valorAoTrocar, valorEhElite, type Plano } from "@/lib/planos";
 import { ehAdmin } from "@/lib/admin";
 import { emailRenovarPix, enviarEmail } from "./email";
 import { efiPixAtivo } from "./efi";
@@ -333,6 +333,20 @@ async function ultimoPixPago(usuarioId: string) {
  * dia (ou até 7 dias depois de vencer) mantém o preço que já paga, com a Tropa de Elite somada ou tirada; quem
  * volta depois disso, ou nunca pagou Pix, paga o preço de hoje.
  */
+/**
+ * O aluno pode pagar no Pix? Com o Pix ligado, todos; desligado, só quem o dono liberou em /admin/pessoas
+ * (tabela pix_liberado). Sem a tabela (scripts/publicacao/pix-liberado.ts), ninguém.
+ */
+export async function pixPermitido(usuarioId: string) {
+  if (PIX_LIGADO) return true;
+  try {
+    const [linha] = await db.select({ id: pixLiberado.usuarioId }).from(pixLiberado).where(eq(pixLiberado.usuarioId, usuarioId)).limit(1);
+    return !!linha;
+  } catch {
+    return false;
+  }
+}
+
 export async function precoDoPix(usuarioId: string, plano: Plano, cupom?: string) {
   const ultimo = await ultimoPixPago(usuarioId);
   const preco =

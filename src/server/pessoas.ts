@@ -1,7 +1,7 @@
 import "server-only";
 import { count, desc, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { assinaturas, contagens, monitores, statusQuestao, user } from "@/db/schema";
+import { assinaturas, contagens, monitores, pixLiberado, statusQuestao, user } from "@/db/schema";
 import { ehAdmin } from "@/lib/admin";
 import { soDigitos } from "@/lib/documentos";
 
@@ -55,7 +55,7 @@ async function ultimasAssinaturas() {
 }
 
 async function todasAsPessoas() {
-  const [pessoas, assinaturasPorUsuario, listaMonitores] = await Promise.all([
+  const [pessoas, assinaturasPorUsuario, listaMonitores, listaPix] = await Promise.all([
     db
       .select({
         id: user.id,
@@ -69,9 +69,12 @@ async function todasAsPessoas() {
       .orderBy(desc(user.createdAt)),
     ultimasAssinaturas(),
     db.select({ id: monitores.usuarioId }).from(monitores),
+    // Sem a tabela (scripts/publicacao/pix-liberado.ts), ninguém tem o Pix liberado.
+    db.select({ id: pixLiberado.usuarioId }).from(pixLiberado).catch(() => []),
   ]);
   const ehMonitor = new Set(listaMonitores.map((m) => m.id));
-  return pessoas.map((p) => ({ ...p, situacao: classificar(p.email, assinaturasPorUsuario.get(p.id), ehMonitor.has(p.id)) }));
+  const comPix = new Set(listaPix.map((m) => m.id));
+  return pessoas.map((p) => ({ ...p, pixLiberado: comPix.has(p.id), situacao: classificar(p.email, assinaturasPorUsuario.get(p.id), ehMonitor.has(p.id)) }));
 }
 
 /** Totais para os cards da área do dono. */

@@ -18,7 +18,6 @@ import {
   ELITE,
   formatarReais,
   LIMITE_GRATIS_DIA,
-  PIX_LIGADO,
   PLANOS,
   PROMOCAO,
   promocaoAberta,
@@ -37,6 +36,7 @@ import {
   eliteLiberado,
   podeReativar,
   pausaDoCartao,
+  pixPermitido,
   cupomValido,
   precoDoPix,
   sincronizarAssinatura,
@@ -101,13 +101,15 @@ export default async function PaginaAssinatura({
   // Pix pago sem o aviso chegar (ou com a tela fechada): confere os que ainda aguardam.
   await atualizarPixPendentes(usuario.id);
 
-  const [a, situacao, pixBasico, pixElite, pausaCartao] = await Promise.all([
+  const [a, situacao, pixBasico, pixElite, pausaCartao, pix] = await Promise.all([
     assinaturaDoUsuario(usuario.id),
     situacaoDoAluno(usuario),
     // Quem vem do Pix mantém o preço que pagava (no Pix e no cartão); os outros, o preço de hoje.
     precoDoPix(usuario.id, "basico", cupom),
     precoDoPix(usuario.id, "elite", cupom),
     pausaDoCartao(),
+    // Pix desligado para todos, menos quem o dono liberou (/admin/pessoas).
+    pixPermitido(usuario.id),
   ]);
   const liberado = acessoLiberado(a);
   const elite = eliteLiberado(a);
@@ -169,7 +171,7 @@ export default async function PaginaAssinatura({
           <p className="font-extrabold text-acerto">{elite ? ELITE.nome : ASSINATURA.nome} ativo (Pix)</p>
           <p className="text-sm text-texto/85">
             Seu acesso vai até <strong>{dataCurta(a.acessoAte)}</strong>.{" "}
-            {PIX_LIGADO
+            {pix
               ? `Para não parar, pague o próximo Pix antes dessa data: os ${DIAS_PIX} dias novos começam quando os atuais acabarem, então renovar antes não perde nenhum dia. Avisamos por e-mail perto do fim.`
               : "Não aceitamos mais Pix: para continuar depois dessa data, assine no cartão de crédito aqui embaixo, que renova sozinho todo mês. Você mantém o preço que paga hoje e pode assinar já: no mesmo plano, a primeira cobrança só acontece quando o acesso do Pix acabar."}
           </p>
@@ -263,6 +265,7 @@ export default async function PaginaAssinatura({
               cartaoEfi={cartaoEfi}
               cupom={cupom}
               pausaCartao={pausaCartao}
+              pix={pix}
               email={usuario.email}
               rotulo={a?.status === "pending" && !ehPix(a.id) ? "Concluir pagamento" : `Assinar por ${formatarReais(plano === "elite" ? pixElite : pixBasico)}/mês`}
             />
@@ -270,7 +273,7 @@ export default async function PaginaAssinatura({
           <p className="text-xs leading-relaxed text-suave">
             Pagamento seguro {processador === "Efí" ? "pela Efí" : "pelo Mercado Pago"}.{" "}
             {CARTAO_LIGADO
-              ? `No cartão de crédito, a cobrança é automática todo mês e você pode cancelar quando quiser${PIX_LIGADO ? `; no Pix, cada pagamento vale ${DIAS_PIX} dias e não renova sozinho` : ""}.`
+              ? `No cartão de crédito, a cobrança é automática todo mês e você pode cancelar quando quiser${pix ? `; no Pix, cada pagamento vale ${DIAS_PIX} dias e não renova sozinho` : ""}.`
               : `Cada Pix vale ${DIAS_PIX} dias e não renova sozinho: avisamos por e-mail perto do fim.`}{" "}
             Você tem 7 dias para desistir com reembolso.
             {promocao &&
@@ -306,6 +309,7 @@ function CartaoPlano({
   cartaoEfi,
   cupom,
   pausaCartao,
+  pix,
   email,
   rotulo,
 }: {
@@ -320,6 +324,8 @@ function CartaoPlano({
   cupom?: string;
   /** Recusa recente do antifraude neste aparelho: até quando o cartão fica pausado (ver pausaDoCartao). */
   pausaCartao: Date | null;
+  /** O aluno pode pagar no Pix (ligado para todos ou liberado para ele). */
+  pix: boolean;
   email: string;
   rotulo: string;
 }) {
@@ -375,14 +381,14 @@ function CartaoPlano({
           <strong className="text-erro">O Mercado Pago recusou o cartão por segurança.</strong> Tentar de novo agora
           costuma dar a mesma recusa, então o cartão volta às{" "}
           {pausaCartao.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}.
-          {PIX_LIGADO ? "Pague com Pix aqui embaixo: libera na hora." : "Tente de novo nesse horário."}
+          {pix ? "Pague com Pix aqui embaixo: libera na hora." : "Tente de novo nesse horário."}
         </p>
       ) : chavePublica ? (
         <FormularioCartao chavePublica={chavePublica} email={email} rotulo={rotulo} plano={plano} valor={valor} />
       ) : (
         <BotaoAssinar rotulo={rotulo} plano={plano} />
       )}
-      {PIX_LIGADO && (
+      {pix && (
       <div className={cn("space-y-3", CARTAO_LIGADO && "border-t border-borda pt-4")}>
         <p className="text-sm text-suave">
           {renovando ? "Renove com Pix:" : CARTAO_LIGADO ? "Prefere Pix?" : "Pague com Pix:"} {formatarReais(valorPix)} por {DIAS_PIX} dias, sem renovação

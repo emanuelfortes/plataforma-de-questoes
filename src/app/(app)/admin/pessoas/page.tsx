@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BotaoMonitor } from "@/components/admin/botao-monitor";
+import { BotaoPixLiberado } from "@/components/admin/botao-pix-liberado";
 import { CabecalhoPagina, CardMetrica, classeCabecalhoTabela, Secao, Selo } from "@/components/admin/kit";
 import { formatarCelular } from "@/lib/documentos";
-import { LIMITE_GRATIS_DIA } from "@/lib/planos";
+import { LIMITE_GRATIS_DIA, PIX_LIGADO } from "@/lib/planos";
 import { cn, formatarNumero } from "@/lib/utils";
 import {
   listarPessoas,
@@ -159,7 +160,12 @@ export default async function PaginaPessoas({ searchParams }: { searchParams: Pa
                     <td className="px-3 text-right tabular-nums">{formatarNumero(p.resolvidas)}</td>
                     <td className="whitespace-nowrap px-3 tabular-nums text-suave">{dataCurta(p.criadoEm)}</td>
                     <td className="px-3 text-right sm:pr-5">
-                      {p.situacao !== "equipe" && <BotaoMonitor usuarioId={p.id} monitor={p.situacao === "monitor"} />}
+                      {p.situacao !== "equipe" && (
+                        <span className="inline-flex flex-col items-end gap-1.5">
+                          <BotaoMonitor usuarioId={p.id} monitor={p.situacao === "monitor"} />
+                          {!PIX_LIGADO && p.situacao !== "monitor" && <BotaoPixLiberado usuarioId={p.id} liberado={p.pixLiberado} />}
+                        </span>
+                      )}
                     </td>
                   </tr>
                 ))}
