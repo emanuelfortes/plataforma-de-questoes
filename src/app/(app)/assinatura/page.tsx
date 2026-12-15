@@ -394,7 +394,7 @@ function CartaoPlano({
           {renovando ? "Renove com Pix:" : CARTAO_LIGADO ? "Prefere Pix?" : "Pague com Pix:"} {formatarReais(valorPix)} por {DIAS_PIX} dias, sem renovação
           automática.
         </p>
-        <PagamentoPix plano={plano} valor={valorPix} rotulo="Pagar com Pix" />
+        <PagamentoPix plano={plano} valor={valorPix} rotulo="Pagar com Pix" cupom={cupom} />
       </div>
       )}
     </Card>

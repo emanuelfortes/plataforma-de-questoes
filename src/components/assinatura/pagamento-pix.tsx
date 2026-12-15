@@ -13,7 +13,7 @@ import type { DadosPix } from "@/server/assinatura";
 
 const INTERVALO_CONFERENCIA = 4000;
 
-export function PagamentoPix({ plano, valor, rotulo }: { plano: Plano; valor: number; rotulo?: string }) {
+export function PagamentoPix({ plano, valor, rotulo, cupom }: { plano: Plano; valor: number; rotulo?: string; cupom?: string }) {
   const router = useRouter();
   const [pix, setPix] = useState<DadosPix | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -45,7 +45,7 @@ export function PagamentoPix({ plano, valor, rotulo }: { plano: Plano; valor: nu
   function gerar() {
     setErro(null);
     iniciar(async () => {
-      const r = await pagarComPix(plano);
+      const r = await pagarComPix({ plano, cupom });
       if (r.ok) setPix(r.pix);
       else setErro(r.erro);
     });

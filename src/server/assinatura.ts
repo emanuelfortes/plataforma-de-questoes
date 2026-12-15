@@ -329,11 +329,6 @@ async function ultimoPixPago(usuarioId: string) {
 }
 
 /**
- * Preço de quem vem do Pix (próximo Pix, ou a assinatura no cartão depois que o Pix foi desligado): quem renova em
- * dia (ou até 7 dias depois de vencer) mantém o preço que já paga, com a Tropa de Elite somada ou tirada; quem
- * volta depois disso, ou nunca pagou Pix, paga o preço de hoje.
- */
-/**
  * O aluno pode pagar no Pix? Com o Pix ligado, todos; desligado, só quem o dono liberou em /admin/pessoas
  * (tabela pix_liberado). Sem a tabela (scripts/publicacao/pix-liberado.ts), ninguém.
  */
@@ -347,6 +342,11 @@ export async function pixPermitido(usuarioId: string) {
   }
 }
 
+/**
+ * Preço de quem vem do Pix (próximo Pix, ou a assinatura no cartão depois que o Pix foi desligado): quem renova em
+ * dia (ou até 7 dias depois de vencer) mantém o preço que já paga, com a Tropa de Elite somada ou tirada; quem
+ * volta depois disso, ou nunca pagou Pix, paga o preço de hoje. Com cupom válido, o preço da Black Friday.
+ */
 export async function precoDoPix(usuarioId: string, plano: Plano, cupom?: string) {
   const ultimo = await ultimoPixPago(usuarioId);
   const preco =
@@ -436,8 +436,9 @@ export async function sincronizarPixPorId(assinaturaId: string) {
  * Gera o Pix de 30 dias (ou devolve o que o aluno gerou há pouco, no mesmo valor, ainda sem pagar).
  * O valor sai do servidor (precoDoPix); o aviso do pagamento vem direto para o nosso webhook.
  */
-export async function gerarPix(usuario: { id: string; email: string }, plano: Plano) {
-  const valor = await precoDoPix(usuario.id, plano);
+export async function gerarPix(usuario: { id: string; email: string }, plano: Plano, cupom?: string) {
+  // O cupom é conferido de novo aqui (cupomValido), como no cartão.
+  const valor = await precoDoPix(usuario.id, plano, cupom);
   const [pendente] = await db
     .select({ id: assinaturas.id })
     .from(assinaturas)

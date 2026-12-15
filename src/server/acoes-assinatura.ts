@@ -255,15 +255,20 @@ export async function trocarPlano(entrada: unknown): Promise<{ ok: boolean; erro
 export type ResultadoPix = { ok: true; pix: DadosPix } | { ok: false; erro: string };
 
 /** Gera o Pix de 30 dias do plano escolhido (o valor é decidido no servidor). */
+const pixSchema = z.union([
+  planoSchema.transform((plano) => ({ plano, cupom: undefined })),
+  z.object({ plano: planoSchema, cupom: z.string().trim().max(40).optional() }),
+]);
+
 export async function pagarComPix(entrada: unknown): Promise<ResultadoPix> {
   const usuario = await exigirUsuario();
-  const plano = planoSchema.safeParse(entrada);
+  const plano = pixSchema.safeParse(entrada);
   // Pix desligado: só quem o dono liberou em /admin/pessoas.
   if (!(await pixPermitido(usuario.id))) return { ok: false, erro: "Não aceitamos mais Pix. Assine no cartão de crédito." };
   if (!plano.success) return { ok: false, erro: "Plano inválido." };
   if (await mensalAtiva(usuario.id)) return { ok: false, erro: "Sua assinatura no cartão já está ativa." };
   try {
-    return { ok: true, pix: await gerarPix(usuario, plano.data) };
+    return { ok: true, pix: await gerarPix(usuario, plano.data.plano, plano.data.cupom) };
   } catch (erro) {
     console.error("[pix] falha ao gerar:", erro);
     return { ok: false, erro: "Não foi possível gerar o Pix agora. Tente de novo em alguns minutos." };
