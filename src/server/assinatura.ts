@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { db } from "@/db";
 import { assinaturas, monitores, pagamentos, pixLiberado, respostas, user } from "@/db/schema";
 import { DESLOCAMENTO_SQLITE, inicioDoDiaLocal } from "@/lib/datas";
-import { DIAS_PIX, formatarReais, PIX_LIGADO, PLANOS, precoDoPlano, PREFIXO_PIX, PROMOCAO, PREFIXO_REFERENCIA, valorAoTrocar, valorEhElite, type Plano } from "@/lib/planos";
+import { DIAS_PIX, formatarReais, PIX_LIGADO, PLANOS, precoDoPlano, PREFIXO_PIX, PROMOCAO, PREFIXO_REFERENCIA, valorAoTrocar, valorEhElite, type MesesPix, type Plano } from "@/lib/planos";
 import { ehAdmin } from "@/lib/admin";
 import { emailRenovarPix, enviarEmail } from "./email";
 import { efiPixAtivo } from "./efi";
@@ -303,7 +303,7 @@ export async function sincronizarTodas() {
   return { assinaturas: lista.length, cobrancas, avisos, falhas };
 }
 
-// ---------- Pix (30 dias por pagamento, sem renovação automática) ----------
+// ---------- Pix (pacotes de 1, 2 ou 3 meses de 30 dias, sem renovação automática) ----------
 // Cada Pix fica na tabela "assinaturas" com id "pix:<id do pagamento>" e o status do pagamento
 // (pending, approved...), e na tabela "pagamentos" para o faturamento. Pago, vale 30 dias a partir do
 // fim do acesso atual (renovar antes de acabar não perde dias). Perto do fim, o aluno recebe um e-mail.
@@ -433,10 +433,12 @@ export async function sincronizarPixPorId(assinaturaId: string) {
 }
 
 /**
- * Gera o Pix de 30 dias (ou devolve o que o aluno gerou há pouco, no mesmo valor, ainda sem pagar).
+ * Gera o Pix do pacote de 1, 2 ou 3 meses (ou devolve o que o aluno gerou há pouco, no mesmo valor, ainda sem pagar).
  * O valor sai do servidor (precoDoPix); o aviso do pagamento vem direto para o nosso webhook.
  */
-export async function gerarPix(usuario: { id: string; email: string }, plano: Plano, cupom?: string) {
+export async function gerarPix(usuario: { id: string; email: string }, plano: Plano, cupom?: string, meses: MesesPix = 1) {
+  // Pacotes de 2 e 3 meses só pela Efí (o mês vai no txid, ver mesesDoTxid).
+  if (meses > 1 && !efiPixAtivo()) throw new Error("Pacote de mais de um mês sem a Efí configurada.");
   // O cupom é conferido de novo aqui (cupomValido), como no cartão.
   const valor = await precoDoPix(usuario.id, plano, cupom);
   const [pendente] = await db
@@ -445,7 +447,8 @@ export async function gerarPix(usuario: { id: string; email: string }, plano: Pl
     .where(
       and(
         eq(assinaturas.usuarioId, usuario.id),
-        like(assinaturas.id, "pix:%"),
+        // Reaproveita só o QR code do mesmo pacote (Efí: "pix:efi:m<meses>...").
+        like(assinaturas.id, efiPixAtivo() ? `${PREFIXO_PIX_EFI}m${meses}%` : "pix:%"),
         eq(assinaturas.status, "pending"),
         eq(assinaturas.valorCentavos, Math.round(valor * 100)),
         // Sobram pelo menos 10 minutos para pagar.
@@ -463,8 +466,8 @@ export async function gerarPix(usuario: { id: string; email: string }, plano: Pl
       if (p.status === "pending") return dadosDoPix(p);
     }
   }
-  // Efí configurada: todo Pix novo sai por ela (o início dos 30 dias é calculado ao confirmar o pagamento).
-  if (efiPixAtivo()) return gerarPixEfi(usuario.id, valor, plano);
+  // Efí configurada: todo Pix novo sai por ela (o início dos dias é calculado ao confirmar o pagamento).
+  if (efiPixAtivo()) return gerarPixEfi(usuario.id, valor, plano, meses);
   const atual = await ultimoPixPago(usuario.id);
   const inicio = atual?.acessoAte && atual.acessoAte.getTime() > Date.now() ? atual.acessoAte.toISOString() : undefined;
   const site = enderecoSite();

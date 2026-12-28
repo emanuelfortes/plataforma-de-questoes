@@ -26,7 +26,7 @@ import {
   type DadosPix,
 } from "./assinatura";
 import { assinarComCartaoEfi, CartaoRecusadoEfi } from "./assinatura-efi";
-import { efiCartaoAtivo, ErroEfi, textoDoErroEfi } from "./efi";
+import { efiCartaoAtivo, efiPixAtivo, ErroEfi, textoDoErroEfi } from "./efi";
 import { cepValido, cpfValido, soDigitos, telefoneValido, UFS } from "@/lib/documentos";
 
 const planoSchema = z.enum(["basico", "elite"]);
@@ -254,10 +254,15 @@ export async function trocarPlano(entrada: unknown): Promise<{ ok: boolean; erro
 
 export type ResultadoPix = { ok: true; pix: DadosPix } | { ok: false; erro: string };
 
-/** Gera o Pix de 30 dias do plano escolhido (o valor é decidido no servidor). */
+/** Gera o Pix do plano e do pacote (1, 2 ou 3 meses) escolhidos; o valor é decidido no servidor. */
 const pixSchema = z.union([
-  planoSchema.transform((plano) => ({ plano, cupom: undefined })),
-  z.object({ plano: planoSchema, cupom: z.string().trim().max(40).optional() }),
+  planoSchema.transform((plano) => ({ plano, cupom: undefined, meses: 1 as const })),
+  z.object({
+    plano: planoSchema,
+    cupom: z.string().trim().max(40).optional(),
+    // Pacote: quantos meses paga de uma vez (MESES_PIX).
+    meses: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(1),
+  }),
 ]);
 
 export async function pagarComPix(entrada: unknown): Promise<ResultadoPix> {
@@ -267,8 +272,9 @@ export async function pagarComPix(entrada: unknown): Promise<ResultadoPix> {
   if (!(await pixPermitido(usuario.id))) return { ok: false, erro: "Não aceitamos mais Pix. Assine no cartão de crédito." };
   if (!plano.success) return { ok: false, erro: "Plano inválido." };
   if (await mensalAtiva(usuario.id)) return { ok: false, erro: "Sua assinatura no cartão já está ativa." };
+  if (plano.data.meses > 1 && !efiPixAtivo()) return { ok: false, erro: "Agora só dá para pagar 1 mês no Pix." };
   try {
-    return { ok: true, pix: await gerarPix(usuario, plano.data.plano, plano.data.cupom) };
+    return { ok: true, pix: await gerarPix(usuario, plano.data.plano, plano.data.cupom, plano.data.meses) };
   } catch (erro) {
     console.error("[pix] falha ao gerar:", erro);
     return { ok: false, erro: "Não foi possível gerar o Pix agora. Tente de novo em alguns minutos." };

@@ -86,7 +86,8 @@ export default function PaginaTermos() {
         <li>
           {PIX_LIGADO ? (
             <>
-              <strong>Pix:</strong> cada pagamento libera {DIAS_PIX} dias de acesso e <strong>não renova sozinho</strong>. Pagando
+              <strong>Pix:</strong> você paga 1, 2 ou 3 meses de uma vez ({DIAS_PIX} dias por mês, pelo preço do mês vezes
+              os meses) e <strong>não renova sozinho</strong>. Pagando
               o próximo Pix antes do fim, os dias novos começam quando os atuais acabarem. Quem renova em dia (ou até 7 dias
               depois do fim) mantém o preço que já paga, inclusive o da {PROMOCAO.nome}.
             </>

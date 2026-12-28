@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, like, lt, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { assinaturas, pagamentos } from "@/db/schema";
-import { DIAS_PIX, PLANOS, PREFIXO_REFERENCIA, type Plano } from "@/lib/planos";
+import { DIAS_PIX, PLANOS, PREFIXO_REFERENCIA, rotuloMeses, totalPix, type MesesPix, type Plano } from "@/lib/planos";
 import { condicoesDaMensal, type DadosPix } from "./assinatura";
 import {
   cancelarAssinaturaEfi,
@@ -99,20 +99,32 @@ async function dadosDaCob(cob: CobPix): Promise<DadosPix> {
   return { id: `${PREFIXO_PIX_EFI}${cob.txid}`, copiaECola: cob.pixCopiaECola ?? qr.qrcode, imagem, valor: Number(cob.valor.original) };
 }
 
-/** Gera o Pix de 30 dias na Efí. O valor vem decidido do servidor (precoDoPix). */
-export async function gerarPixEfi(usuarioId: string, valor: number, plano: Plano) {
-  const txid = randomUUID().replace(/-/g, ""); // 32 letras e números
+/**
+ * Meses do pacote, gravados no começo do txid ("m3" + 32 letras e números). O txid é nosso, então a informação
+ * não depende de coluna nova nem do que vem no aviso. Os Pix de antes dos pacotes (32 letras, sem o "m") são de 1 mês.
+ */
+export function mesesDoTxid(txid: string): MesesPix {
+  const m = /^m([1-3])/.exec(txid);
+  return m ? (Number(m[1]) as MesesPix) : 1;
+}
+
+/**
+ * Gera o Pix na Efí: o pacote de `meses` meses, a `valorMensal` por mês (o valor vem decidido do servidor,
+ * precoDoPix). A assinatura guarda o valor do mês; a cobrança, o total.
+ */
+export async function gerarPixEfi(usuarioId: string, valorMensal: number, plano: Plano, meses: MesesPix = 1) {
+  const txid = `m${meses}${randomUUID().replace(/-/g, "")}`; // 34 letras e números (a Efí aceita de 26 a 35)
   const cob = await criarCobPix(txid, {
     expiracao: VALIDADE_QR_SEGUNDOS,
-    valor,
-    descricao: `${PLANOS[plano].descricao} (Pix, ${DIAS_PIX} dias)`,
+    valor: totalPix(valorMensal, meses),
+    descricao: `${PLANOS[plano].descricao} (Pix, ${rotuloMeses(meses)})`,
   });
   const agora = new Date();
   await db.insert(assinaturas).values({
     id: `${PREFIXO_PIX_EFI}${txid}`,
     usuarioId,
     status: "pending",
-    valorCentavos: Math.round(valor * 100),
+    valorCentavos: Math.round(valorMensal * 100),
     criadaEm: agora,
     atualizadaEm: agora,
   });
@@ -127,7 +139,8 @@ export async function dadosDoPixEfi(assinaturaId: string) {
 
 /**
  * Busca o Pix na Efí e atualiza a nossa cópia. Só mexe no que nós geramos (txid desconhecido é de outro produto
- * na mesma conta e é ignorado). Pago, vale 30 dias a partir do fim do acesso que o aluno tinha ao gerar o Pix.
+ * na mesma conta e é ignorado). Pago, vale 30 dias por mês do pacote (mesesDoTxid) a partir do fim do acesso que o
+ * aluno tinha ao gerar o Pix.
  */
 export async function sincronizarPixEfi(txid: string) {
   if (!/^[a-zA-Z0-9]{26,35}$/.test(txid)) return null;
@@ -155,15 +168,17 @@ export async function sincronizarPixEfi(txid: string) {
       .orderBy(desc(assinaturas.acessoAte))
       .limit(1);
     const inicio = anterior?.acessoAte && anterior.acessoAte > pagoEm ? anterior.acessoAte : pagoEm;
-    acessoAte = new Date(inicio.getTime() + DIAS_PIX * DIA);
+    acessoAte = new Date(inicio.getTime() + mesesDoTxid(txid) * DIAS_PIX * DIA);
   }
+  // O que o aluno pagou de fato (o pacote inteiro); a assinatura guarda o valor do mês.
+  const totalCentavos = Math.round(Number(cob.valor?.original) * 100) || nossa.valorCentavos;
   const agora = new Date();
   await db.update(assinaturas).set({ status, acessoAte, atualizadaEm: agora }).where(eq(assinaturas.id, id));
   if (status === "approved" || status === "refunded") {
     const cobranca = {
       assinaturaId: id,
       usuarioId: nossa.usuarioId,
-      valorCentavos: nossa.valorCentavos,
+      valorCentavos: totalCentavos,
       status,
       cobradoEm: pagoEm ?? agora,
       atualizadoEm: agora,

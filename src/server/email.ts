@@ -173,7 +173,7 @@ export function emailRenovarPix(nome: string, fim: string, valor: string, url: s
       texto: `Olá, ${nome}.\n\n${aviso}\n\n${url}\n\n${rodape}`,
     };
   }
-  const aviso = `Seu acesso pago com Pix vai até ${fim}. Para continuar estudando sem limite, pague o próximo Pix de ${valor}: os 30 dias novos começam quando os atuais acabarem, então renovar antes não perde nenhum dia.`;
+  const aviso = `Seu acesso pago com Pix vai até ${fim}. Para continuar estudando sem limite, pague o próximo Pix (${valor} por mês, em pacotes de 1, 2 ou 3 meses): os dias novos começam quando os atuais acabarem, então renovar antes não perde nenhum dia.`;
   const rodape = "Se não renovar, sua conta volta para o limite grátis de questões por dia." + (CARTAO_LIGADO ? " Prefere não se preocupar? Assine no cartão, que renova sozinho." : "");
   return {
     assunto: `Seu acesso vai até ${fim}: renove com Pix`,
@@ -217,7 +217,7 @@ export function emailPagamentoNormalizado(nome: string): Omit<Email, "para"> {
     ${linhaPreco(ASSINATURA.nome, "Todas as questões e flashcards, sem limite", ASSINATURA.valor, PROMOCAO.basico)}
     ${linhaPreco(ELITE.nome, `Basic + 2 simulados exclusivos por mês (+ ${formatarReais(ADICIONAL_ELITE)})`, ELITE.valor, PROMOCAO.elite)}
     <tr><td colspan="2" style="padding:12px 16px;border-top:1px solid #3a3a3a">
-      <p style="margin:0;font-size:13px;line-height:1.5;color:#d4d4d4;${fonte}">💳 Cartão: renova sozinho todo mês<br>⚡ Pix: 30 dias de acesso</p>
+      <p style="margin:0;font-size:13px;line-height:1.5;color:#d4d4d4;${fonte}">💳 Cartão: renova sozinho todo mês<br>⚡ Pix: 1, 2 ou 3 meses de uma vez</p>
     </td></tr>
   </table>`;
   const zap = linkWhatsapp(`Olá! Tive problema para assinar a plataforma ${NOME_PLATAFORMA}.`);

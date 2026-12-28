@@ -4,17 +4,34 @@ import { Check, Copy, QrCode } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { DIAS_PIX, formatarReais, type Plano } from "@/lib/planos";
+import { DIAS_PIX, formatarReais, MESES_PIX, rotuloMeses, totalPix, type MesesPix, type Plano } from "@/lib/planos";
+import { cn } from "@/lib/utils";
 import { conferirPix, pagarComPix } from "@/server/acoes-assinatura";
 import type { DadosPix } from "@/server/assinatura";
 
-// Pix de 30 dias: gera o QR code (e o copia e cola) e fica perguntando ao servidor se já foi pago.
-// O valor mostrado é só informativo: quem decide o valor cobrado é o servidor (precoDoPix).
+// Pix em pacotes de 1, 2 ou 3 meses: o aluno escolhe, gera o QR code (e o copia e cola) e a tela fica perguntando
+// ao servidor se já foi pago. Os valores mostrados são só informativos: quem decide o valor cobrado é o servidor
+// (precoDoPix vezes os meses).
 
 const INTERVALO_CONFERENCIA = 4000;
 
-export function PagamentoPix({ plano, valor, rotulo, cupom }: { plano: Plano; valor: number; rotulo?: string; cupom?: string }) {
+export function PagamentoPix({
+  plano,
+  valor,
+  rotulo,
+  cupom,
+  pacotes = true,
+}: {
+  plano: Plano;
+  /** Preço do mês. */
+  valor: number;
+  rotulo?: string;
+  cupom?: string;
+  /** Oferece 2 e 3 meses (só com o Pix pela Efí). */
+  pacotes?: boolean;
+}) {
   const router = useRouter();
+  const [meses, setMeses] = useState<MesesPix>(1);
   const [pix, setPix] = useState<DadosPix | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [pago, setPago] = useState(false);
@@ -45,7 +62,7 @@ export function PagamentoPix({ plano, valor, rotulo, cupom }: { plano: Plano; va
   function gerar() {
     setErro(null);
     iniciar(async () => {
-      const r = await pagarComPix({ plano, cupom });
+      const r = await pagarComPix({ plano, cupom, meses });
       if (r.ok) setPix(r.pix);
       else setErro(r.erro);
     });
@@ -71,12 +88,43 @@ export function PagamentoPix({ plano, valor, rotulo, cupom }: { plano: Plano; va
   }
 
   if (!pix) {
+    const total = totalPix(valor, meses);
     return (
-      <div className="space-y-2">
+      <div className="space-y-3">
+        {pacotes && (
+          <div role="radiogroup" aria-label="Quantos meses pagar no Pix" className="grid grid-cols-3 gap-2">
+            {MESES_PIX.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={m === meses}
+                disabled={gerando}
+                onClick={() => setMeses(m)}
+                className={cn(
+                  "rounded-xl border px-2 py-2.5 text-center transition-colors disabled:opacity-50",
+                  m === meses ? "border-marca bg-marca-suave" : "border-borda hover:bg-camada",
+                )}
+              >
+                <span className={cn("block text-sm font-extrabold", m === meses && "text-marca-clara")}>{rotuloMeses(m)}</span>
+                <span className="block text-xs font-semibold tabular-nums text-suave">{formatarReais(totalPix(valor, m))}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <Button variante="contorno" className="w-full sm:w-auto" disabled={gerando} onClick={gerar}>
           <QrCode className="size-4" aria-hidden />
-          {gerando ? "Gerando o Pix..." : (rotulo ?? `Pagar com Pix: ${formatarReais(valor)} por ${DIAS_PIX} dias`)}
+          {gerando
+            ? "Gerando o Pix..."
+            : pacotes
+              ? `Pagar ${formatarReais(total)} com Pix`
+              : (rotulo ?? `Pagar com Pix: ${formatarReais(valor)} por ${DIAS_PIX} dias`)}
         </Button>
+        {pacotes && (
+          <p className="text-xs text-suave">
+            {rotuloMeses(meses)} de acesso ({meses * DIAS_PIX} dias), sem renovação automática.
+          </p>
+        )}
         {erro && <p className="text-sm font-bold text-erro">{erro}</p>}
       </div>
     );
@@ -92,7 +140,7 @@ export function PagamentoPix({ plano, valor, rotulo, cupom }: { plano: Plano; va
           <p className="text-lg font-extrabold">{formatarReais(pix.valor)}</p>
           <p className="text-texto/85">
             Abra o app do seu banco, escolha <strong>Pix</strong> e leia o QR code, ou use o <strong>Pix copia e cola</strong>.
-            Vale {DIAS_PIX} dias de acesso.
+            Vale {rotuloMeses(meses)} de acesso ({meses * DIAS_PIX} dias).
           </p>
           <p className="flex items-center gap-2 font-bold text-destaque">
             <span className="size-2 animate-pulse rounded-full bg-destaque" aria-hidden /> Aguardando o pagamento...

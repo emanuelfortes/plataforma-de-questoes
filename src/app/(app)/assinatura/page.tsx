@@ -172,7 +172,7 @@ export default async function PaginaAssinatura({
           <p className="text-sm text-texto/85">
             Seu acesso vai até <strong>{dataCurta(a.acessoAte)}</strong>.{" "}
             {pix
-              ? `Para não parar, pague o próximo Pix antes dessa data: os ${DIAS_PIX} dias novos começam quando os atuais acabarem, então renovar antes não perde nenhum dia. Avisamos por e-mail perto do fim.`
+              ? `Para não parar, pague o próximo Pix antes dessa data: os dias novos começam quando os atuais acabarem, então renovar antes não perde nenhum dia. Dá para pagar 1, 2 ou 3 meses de uma vez. Avisamos por e-mail perto do fim.`
               : "Não aceitamos mais Pix: para continuar depois dessa data, assine no cartão de crédito aqui embaixo, que renova sozinho todo mês. Você mantém o preço que paga hoje e pode assinar já: no mesmo plano, a primeira cobrança só acontece quando o acesso do Pix acabar."}
           </p>
         </Card>
@@ -273,8 +273,8 @@ export default async function PaginaAssinatura({
           <p className="text-xs leading-relaxed text-suave">
             Pagamento seguro {processador === "Efí" ? "pela Efí" : "pelo Mercado Pago"}.{" "}
             {CARTAO_LIGADO
-              ? `No cartão de crédito, a cobrança é automática todo mês e você pode cancelar quando quiser${pix ? `; no Pix, cada pagamento vale ${DIAS_PIX} dias e não renova sozinho` : ""}.`
-              : `Cada Pix vale ${DIAS_PIX} dias e não renova sozinho: avisamos por e-mail perto do fim.`}{" "}
+              ? `No cartão de crédito, a cobrança é automática todo mês e você pode cancelar quando quiser${pix ? `; no Pix, você paga 1, 2 ou 3 meses de uma vez (${DIAS_PIX} dias por mês) e não renova sozinho` : ""}.`
+              : `No Pix, você paga 1, 2 ou 3 meses de uma vez (${DIAS_PIX} dias por mês) e não renova sozinho: avisamos por e-mail perto do fim.`}{" "}
             Você tem 7 dias para desistir com reembolso.
             {promocao &&
               (CARTAO_LIGADO
@@ -331,6 +331,8 @@ function CartaoPlano({
 }) {
   const elite = plano === "elite";
   const normal = PLANOS[plano].valor;
+  // Pacotes de 2 e 3 meses só com o Pix pela Efí (os meses vão no código do Pix).
+  const pacotesPix = efiPixAtivo();
   return (
     <Card className={cn("space-y-5 p-6", elite && "border-2 border-marca")}>
       <div>
@@ -391,10 +393,12 @@ function CartaoPlano({
       {pix && (
       <div className={cn("space-y-3", CARTAO_LIGADO && "border-t border-borda pt-4")}>
         <p className="text-sm text-suave">
-          {renovando ? "Renove com Pix:" : CARTAO_LIGADO ? "Prefere Pix?" : "Pague com Pix:"} {formatarReais(valorPix)} por {DIAS_PIX} dias, sem renovação
-          automática.
+          {renovando ? "Renove com Pix:" : CARTAO_LIGADO ? "Prefere Pix?" : "Pague com Pix:"}{" "}
+          {pacotesPix
+            ? `${formatarReais(valorPix)} por mês. Escolha quantos meses quer pagar de uma vez.`
+            : `${formatarReais(valorPix)} por ${DIAS_PIX} dias, sem renovação automática.`}
         </p>
-        <PagamentoPix plano={plano} valor={valorPix} rotulo="Pagar com Pix" cupom={cupom} />
+        <PagamentoPix plano={plano} valor={valorPix} rotulo="Pagar com Pix" cupom={cupom} pacotes={pacotesPix} />
       </div>
       )}
     </Card>

@@ -25,11 +25,26 @@ export const ELITE = {
 export const CARTAO_LIGADO = true;
 
 /**
- * Pix de 30 dias. Desligado em 27/11/2026 (o cartão funciona bem e o Pix não renova sozinho): a tela não oferece
- * mais o Pix e o servidor recusa gerar um novo. Quem já pagou segue até o fim dos 30 dias, e um Pix já gerado
- * ainda é confirmado (aviso da Efí e conferência na tela). Para voltar, troque para true.
+ * Pix (não renova sozinho), em pacotes de 1, 2 ou 3 meses (MESES_PIX). Esteve desligado de 27/11 a 28/12/2026;
+ * religado com os pacotes. Desligado (false), a tela não oferece o Pix e o servidor recusa gerar um novo, menos
+ * para quem o dono liberou em /admin/pessoas (pixPermitido); quem já pagou segue até o fim.
  */
-export const PIX_LIGADO = false;
+export const PIX_LIGADO = true;
+
+/**
+ * Pacotes do Pix: quantos meses o aluno paga de uma vez. Cada mês vale DIAS_PIX dias, e o pacote custa o preço do
+ * mês vezes os meses (sem desconto). A assinatura guarda o valor do MÊS (o plano sai dele, ver valorEhElite); o
+ * total cobrado fica no pagamento. Com desconto, valorEhElite deixa de separar Basic e Elite: guarde o plano antes.
+ */
+export const MESES_PIX = [1, 2, 3] as const;
+export type MesesPix = (typeof MESES_PIX)[number];
+
+/** Total do pacote do Pix, em reais (em centavos por dentro, para 3 x 29,90 dar 89,70). */
+export function totalPix(valorMensal: number, meses: MesesPix) {
+  return (Math.round(valorMensal * 100) * meses) / 100;
+}
+
+export const rotuloMeses = (meses: number) => `${meses} ${meses === 1 ? "mês" : "meses"}`;
 
 export type Plano = "basico" | "elite";
 export const PLANOS = { basico: ASSINATURA, elite: ELITE } as const;
@@ -104,7 +119,7 @@ export const LIMITE_GRATIS_DIA = 5;
  */
 export const PREFIXO_REFERENCIA = "nobrega-questoes";
 
-/** Pix: cada pagamento vale estes dias (não renova sozinho). external_reference "nobrega-questoes-pix:<usuarioId>". */
+/** Pix: cada mês do pacote vale estes dias (não renova sozinho). external_reference "nobrega-questoes-pix:<usuarioId>". */
 export const DIAS_PIX = 30;
 export const PREFIXO_PIX = `${PREFIXO_REFERENCIA}-pix`;
 

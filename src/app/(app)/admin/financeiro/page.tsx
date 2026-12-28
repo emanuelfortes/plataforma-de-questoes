@@ -119,7 +119,7 @@ export default async function PaginaFinanceiro({ searchParams }: { searchParams:
             titulo="Pix"
             dados={r.porForma.pix}
             totalMes={Number(doMes?.total ?? 0)}
-            nota="Cada Pix vale 30 dias e não renova sozinho"
+            nota="Pacotes de 1, 2 ou 3 meses, sem renovação automática"
           />
           <CardForma
             icone={<CreditCard className="size-5" aria-hidden />}
