@@ -15,6 +15,7 @@ import {
   BENEFICIOS_ELITE,
   CARTAO_LIGADO,
   DIAS_PIX,
+  economiaPix,
   ELITE,
   formatarReais,
   LIMITE_GRATIS_DIA,
@@ -395,7 +396,7 @@ function CartaoPlano({
         <p className="text-sm text-suave">
           {renovando ? "Renove com Pix:" : CARTAO_LIGADO ? "Prefere Pix?" : "Pague com Pix:"}{" "}
           {pacotesPix
-            ? `${formatarReais(valorPix)} por mês. Escolha quantos meses quer pagar de uma vez.`
+            ? `${formatarReais(valorPix)} por mês. ${economiaPix(plano, valorPix, 3) > 0 ? "Pagando 2 ou 3 meses de uma vez, sai mais barato." : "Escolha quantos meses quer pagar de uma vez."}`
             : `${formatarReais(valorPix)} por ${DIAS_PIX} dias, sem renovação automática.`}
         </p>
         <PagamentoPix plano={plano} valor={valorPix} rotulo="Pagar com Pix" cupom={cupom} pacotes={pacotesPix} />

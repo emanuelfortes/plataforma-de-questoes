@@ -32,16 +32,31 @@ export const CARTAO_LIGADO = true;
 export const PIX_LIGADO = true;
 
 /**
- * Pacotes do Pix: quantos meses o aluno paga de uma vez. Cada mês vale DIAS_PIX dias, e o pacote custa o preço do
- * mês vezes os meses (sem desconto). A assinatura guarda o valor do MÊS (o plano sai dele, ver valorEhElite); o
- * total cobrado fica no pagamento. Com desconto, valorEhElite deixa de separar Basic e Elite: guarde o plano antes.
+ * Pacotes do Pix: quantos meses o aluno paga de uma vez. Cada mês vale DIAS_PIX dias. Os de 2 e 3 meses têm desconto
+ * no Basic (PACOTE_PIX_BASIC); a Tropa de Elite soma o adicional cheio por mês. Quem já paga menos por mês (Black
+ * Friday, cupom) paga o próprio preço vezes os meses quando sai mais barato (totalPix).
+ * A assinatura guarda o preço do MÊS, sem o desconto do pacote: o plano sai dele (valorEhElite) e o próximo Pix ou o
+ * cartão mantêm esse preço (precoDoPix), sem herdar o desconto. O total cobrado fica no pagamento.
  */
 export const MESES_PIX = [1, 2, 3] as const;
 export type MesesPix = (typeof MESES_PIX)[number];
 
-/** Total do pacote do Pix, em reais (em centavos por dentro, para 3 x 29,90 dar 89,70). */
-export function totalPix(valorMensal: number, meses: MesesPix) {
-  return (Math.round(valorMensal * 100) * meses) / 100;
+/** Preço de cada pacote no Basic, em reais (o de 1 mês é o próprio mês). */
+export const PACOTE_PIX_BASIC: Record<MesesPix, number> = { 1: ASSINATURA.valor, 2: 54.9, 3: 74.9 };
+
+/**
+ * Total do pacote do Pix, em reais (contas em centavos): o preço do pacote (Basic mais o adicional cheio da Tropa
+ * de Elite por mês) ou o preço do mês do aluno vezes os meses, o que for menor.
+ */
+export function totalPix(plano: Plano, valorMensal: number, meses: MesesPix) {
+  const semDesconto = Math.round(valorMensal * 100) * meses;
+  const adicional = plano === "elite" ? Math.round(ADICIONAL_ELITE * 100) * meses : 0;
+  return Math.min(semDesconto, Math.round(PACOTE_PIX_BASIC[meses] * 100) + adicional) / 100;
+}
+
+/** Quanto o pacote economiza perto de pagar mês a mês no Pix, em reais (0 quando não há desconto). */
+export function economiaPix(plano: Plano, valorMensal: number, meses: MesesPix) {
+  return (Math.round(valorMensal * 100) * meses - Math.round(totalPix(plano, valorMensal, meses) * 100)) / 100;
 }
 
 export const rotuloMeses = (meses: number) => `${meses} ${meses === 1 ? "mês" : "meses"}`;

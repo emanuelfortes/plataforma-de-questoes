@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContatoWhatsapp, PaginaLegal, Responsavel } from "@/components/pagina-legal";
 import { LEGAL } from "@/lib/legal";
-import { ADICIONAL_ELITE, ASSINATURA, DIAS_PIX, ELITE, formatarReais, LIMITE_GRATIS_DIA, PIX_LIGADO, PROMOCAO } from "@/lib/planos";
+import { ADICIONAL_ELITE, ASSINATURA, DIAS_PIX, ELITE, formatarReais, LIMITE_GRATIS_DIA, PACOTE_PIX_BASIC, PIX_LIGADO, PROMOCAO } from "@/lib/planos";
 
 export const metadata: Metadata = { title: "Termos de uso" };
 
@@ -86,8 +86,10 @@ export default function PaginaTermos() {
         <li>
           {PIX_LIGADO ? (
             <>
-              <strong>Pix:</strong> você paga 1, 2 ou 3 meses de uma vez ({DIAS_PIX} dias por mês, pelo preço do mês vezes
-              os meses) e <strong>não renova sozinho</strong>. Pagando
+              <strong>Pix:</strong> você paga 1, 2 ou 3 meses de uma vez ({DIAS_PIX} dias por mês) e <strong>não renova
+              sozinho</strong>. Os pacotes de 2 e 3 meses têm desconto: {formatarReais(PACOTE_PIX_BASIC[2])} e{" "}
+              {formatarReais(PACOTE_PIX_BASIC[3])} no {ASSINATURA.nome}, e a {ELITE.nome} soma o adicional de{" "}
+              {formatarReais(ADICIONAL_ELITE)} por mês. Pagando
               o próximo Pix antes do fim, os dias novos começam quando os atuais acabarem. Quem renova em dia (ou até 7 dias
               depois do fim) mantém o preço que já paga, inclusive o da {PROMOCAO.nome}.
             </>

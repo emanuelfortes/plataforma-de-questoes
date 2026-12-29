@@ -14,7 +14,7 @@ export const LEGAL = {
   site: "riccardonobrega.com",
   /** Cidade e estado do foro para disputas. */
   foro: "",
-  atualizadoEm: "18 de outubro de 2026",
+  atualizadoEm: "29 de dezembro de 2026",
 } as const;
 
 /** "(85) 99999-9999" a partir de "5585999999999". */

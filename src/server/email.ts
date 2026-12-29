@@ -161,7 +161,8 @@ export function emailConfirmarEndereco(nome: string, url: string): Omit<Email, "
   };
 }
 
-export function emailRenovarPix(nome: string, fim: string, valor: string, url: string): Omit<Email, "para"> {
+/** `valor`: o preço do mês do aluno; `tresMeses`: o pacote de 3 meses, quando tem desconto. */
+export function emailRenovarPix(nome: string, fim: string, valor: string, url: string, tresMeses?: string): Omit<Email, "para"> {
   const ola = `Olá, ${escapar(nome)}.`;
   if (!PIX_LIGADO) {
     // Pix desligado: quem pagou Pix é chamado para o cartão, que renova sozinho.
@@ -173,7 +174,7 @@ export function emailRenovarPix(nome: string, fim: string, valor: string, url: s
       texto: `Olá, ${nome}.\n\n${aviso}\n\n${url}\n\n${rodape}`,
     };
   }
-  const aviso = `Seu acesso pago com Pix vai até ${fim}. Para continuar estudando sem limite, pague o próximo Pix (${valor} por mês, em pacotes de 1, 2 ou 3 meses): os dias novos começam quando os atuais acabarem, então renovar antes não perde nenhum dia.`;
+  const aviso = `Seu acesso pago com Pix vai até ${fim}. Para continuar estudando sem limite, pague o próximo Pix: ${tresMeses ? `${valor} por 1 mês, ou ${tresMeses} por 3 meses` : `${valor} por mês, em pacotes de 1, 2 ou 3 meses`}. Os dias novos começam quando os atuais acabarem, então renovar antes não perde nenhum dia.`;
   const rodape = "Se não renovar, sua conta volta para o limite grátis de questões por dia." + (CARTAO_LIGADO ? " Prefere não se preocupar? Assine no cartão, que renova sozinho." : "");
   return {
     assunto: `Seu acesso vai até ${fim}: renove com Pix`,

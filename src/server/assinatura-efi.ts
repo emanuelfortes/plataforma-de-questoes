@@ -109,14 +109,14 @@ export function mesesDoTxid(txid: string): MesesPix {
 }
 
 /**
- * Gera o Pix na Efí: o pacote de `meses` meses, a `valorMensal` por mês (o valor vem decidido do servidor,
- * precoDoPix). A assinatura guarda o valor do mês; a cobrança, o total.
+ * Gera o Pix na Efí: o pacote de `meses` meses, com `valorMensal` como preço do mês (decidido no servidor,
+ * precoDoPix) e o desconto do pacote (totalPix). A assinatura guarda o preço do mês; a cobrança, o total.
  */
 export async function gerarPixEfi(usuarioId: string, valorMensal: number, plano: Plano, meses: MesesPix = 1) {
   const txid = `m${meses}${randomUUID().replace(/-/g, "")}`; // 34 letras e números (a Efí aceita de 26 a 35)
   const cob = await criarCobPix(txid, {
     expiracao: VALIDADE_QR_SEGUNDOS,
-    valor: totalPix(valorMensal, meses),
+    valor: totalPix(plano, valorMensal, meses),
     descricao: `${PLANOS[plano].descricao} (Pix, ${rotuloMeses(meses)})`,
   });
   const agora = new Date();

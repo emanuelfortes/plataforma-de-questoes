@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { db } from "@/db";
 import { assinaturas, monitores, pagamentos, pixLiberado, respostas, user } from "@/db/schema";
 import { DESLOCAMENTO_SQLITE, inicioDoDiaLocal } from "@/lib/datas";
-import { DIAS_PIX, formatarReais, PIX_LIGADO, PLANOS, precoDoPlano, PREFIXO_PIX, PROMOCAO, PREFIXO_REFERENCIA, valorAoTrocar, valorEhElite, type MesesPix, type Plano } from "@/lib/planos";
+import { DIAS_PIX, economiaPix, formatarReais, PIX_LIGADO, PLANOS, precoDoPlano, PREFIXO_PIX, PROMOCAO, PREFIXO_REFERENCIA, totalPix, valorAoTrocar, valorEhElite, type MesesPix, type Plano } from "@/lib/planos";
 import { ehAdmin } from "@/lib/admin";
 import { emailRenovarPix, enviarEmail } from "./email";
 import { efiPixAtivo } from "./efi";
@@ -434,7 +434,8 @@ export async function sincronizarPixPorId(assinaturaId: string) {
 
 /**
  * Gera o Pix do pacote de 1, 2 ou 3 meses (ou devolve o que o aluno gerou há pouco, no mesmo valor, ainda sem pagar).
- * O valor sai do servidor (precoDoPix); o aviso do pagamento vem direto para o nosso webhook.
+ * O valor sai do servidor (precoDoPix, com o desconto do pacote em totalPix); o aviso do pagamento vem direto para o
+ * nosso webhook.
  */
 export async function gerarPix(usuario: { id: string; email: string }, plano: Plano, cupom?: string, meses: MesesPix = 1) {
   // Pacotes de 2 e 3 meses só pela Efí (o mês vai no txid, ver mesesDoTxid).
@@ -460,7 +461,8 @@ export async function gerarPix(usuario: { id: string; email: string }, plano: Pl
   if (pendente) {
     if (ehPixEfi(pendente.id)) {
       const dados = efiPixAtivo() ? await dadosDoPixEfi(pendente.id) : null;
-      if (dados) return dados;
+      // Só se o total ainda é o de hoje (o QR code gerado antes de uma mudança de preço fica para trás).
+      if (dados && Math.round(dados.valor * 100) === Math.round(totalPix(plano, valor, meses) * 100)) return dados;
     } else if (!efiPixAtivo()) {
       const p = await sincronizarPix(pendente.id.slice(4));
       if (p.status === "pending") return dadosDoPix(p);
@@ -513,7 +515,10 @@ async function avisarFimDoPix() {
     // Já renovou (outro Pix mais longo) ou assinou no cartão.
     if (atual?.status === "authorized" || (atual?.acessoAte && c.acessoAte && atual.acessoAte > c.acessoAte)) continue;
     const fim = c.acessoAte!.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-    await enviarEmail({ para: c.email, ...emailRenovarPix(c.nome, fim, formatarReais(c.valorCentavos / 100), `${enderecoSite()}/assinatura`) });
+    const mensal = c.valorCentavos / 100;
+    const plano: Plano = valorEhElite(c.valorCentavos) ? "elite" : "basico";
+    const tresMeses = economiaPix(plano, mensal, 3) > 0 ? formatarReais(totalPix(plano, mensal, 3)) : undefined;
+    await enviarEmail({ para: c.email, ...emailRenovarPix(c.nome, fim, formatarReais(mensal), `${enderecoSite()}/assinatura`, tresMeses) });
     enviados++;
   }
   return enviados;
@@ -635,7 +640,15 @@ const formaDaAssinatura = sql<FormaPagamento>`case when ${pagamentos.assinaturaI
 export async function resumoFaturamento(forma?: FormaPagamento) {
   const [ativas, porMes, ultimos, porStatus, porForma, ativosPorForma] = await Promise.all([
     db
-      .select({ n: count(), mrr: sql<number>`coalesce(sum(${assinaturas.valorCentavos}), 0)` })
+      .select({
+        n: count(),
+        // Pacote do Pix de 2 ou 3 meses: o que o aluno pagou dividido pelos meses (a assinatura guarda o preço do mês
+        // sem o desconto). O número de meses é o dígito depois de "pix:efi:m" (mesesDoTxid).
+        mrr: sql<number>`coalesce(sum(case when ${assinaturas.id} like 'pix:efi:m2%' or ${assinaturas.id} like 'pix:efi:m3%'
+          then coalesce((select max(p.valor_centavos) from pagamentos p where p.assinatura_id = ${assinaturas.id} and p.status = 'approved')
+            / cast(substr(${assinaturas.id}, 10, 1) as integer), ${assinaturas.valorCentavos})
+          else ${assinaturas.valorCentavos} end), 0)`,
+      })
       .from(assinaturas)
       .where(
         or(

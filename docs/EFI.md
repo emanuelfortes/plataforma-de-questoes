@@ -20,7 +20,8 @@ Ids nas tabelas (sem coluna nova no banco):
 - Pix da Efí: `assinaturas.id = "pix:efi:<txid>"` (começa com `pix:`, então conta como Pix no painel) e `pagamentos.id = "efi-pix:<txid>"`.
 - Pacotes do Pix (desde 28/12/2026): o txid começa com os meses (`m1`, `m2`, `m3` + 32 letras e números, 34 no total), e o
   acesso pago é de 30 dias por mês (`mesesDoTxid`). Pix sem o `m` (de antes) vale 1 mês. `assinaturas.valor_centavos`
-  guarda o valor do mês; `pagamentos.valor_centavos`, o total da cobrança (`cob.valor.original`). Só pela Efí.
+  guarda o preço do mês sem o desconto do pacote (desde 29/12/2026 os de 2 e 3 meses têm desconto, `totalPix`);
+  `pagamentos.valor_centavos`, o total da cobrança (`cob.valor.original`). O MRR do painel divide esse total pelos meses. Só pela Efí.
 - Cartão da Efí: `assinaturas.id = "efi:<subscription_id>"` e `pagamentos.id = "efi:<charge_id>"`.
 - Os status são gravados no vocabulário que o app já usava (`authorized`, `cancelled`, `paused`, `approved`, `rejected`...).
 

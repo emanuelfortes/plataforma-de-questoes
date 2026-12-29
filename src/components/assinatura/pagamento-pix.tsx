@@ -4,14 +4,14 @@ import { Check, Copy, QrCode } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { DIAS_PIX, formatarReais, MESES_PIX, rotuloMeses, totalPix, type MesesPix, type Plano } from "@/lib/planos";
+import { DIAS_PIX, economiaPix, formatarReais, MESES_PIX, rotuloMeses, totalPix, type MesesPix, type Plano } from "@/lib/planos";
 import { cn } from "@/lib/utils";
 import { conferirPix, pagarComPix } from "@/server/acoes-assinatura";
 import type { DadosPix } from "@/server/assinatura";
 
 // Pix em pacotes de 1, 2 ou 3 meses: o aluno escolhe, gera o QR code (e o copia e cola) e a tela fica perguntando
 // ao servidor se já foi pago. Os valores mostrados são só informativos: quem decide o valor cobrado é o servidor
-// (precoDoPix vezes os meses).
+// (precoDoPix e o desconto do pacote em totalPix).
 
 const INTERVALO_CONFERENCIA = 4000;
 
@@ -88,7 +88,8 @@ export function PagamentoPix({
   }
 
   if (!pix) {
-    const total = totalPix(valor, meses);
+    const total = totalPix(plano, valor, meses);
+    const economia = economiaPix(plano, valor, meses);
     return (
       <div className="space-y-3">
         {pacotes && (
@@ -107,7 +108,12 @@ export function PagamentoPix({
                 )}
               >
                 <span className={cn("block text-sm font-extrabold", m === meses && "text-marca-clara")}>{rotuloMeses(m)}</span>
-                <span className="block text-xs font-semibold tabular-nums text-suave">{formatarReais(totalPix(valor, m))}</span>
+                <span className="block text-xs font-semibold tabular-nums text-suave">{formatarReais(totalPix(plano, valor, m))}</span>
+                {economiaPix(plano, valor, m) > 0 && (
+                  <span className="block text-[11px] font-bold tabular-nums text-acerto">
+                    {formatarReais(totalPix(plano, valor, m) / m)}/mês
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -123,6 +129,7 @@ export function PagamentoPix({
         {pacotes && (
           <p className="text-xs text-suave">
             {rotuloMeses(meses)} de acesso ({meses * DIAS_PIX} dias), sem renovação automática.
+            {economia > 0 && <strong className="text-acerto"> Você economiza {formatarReais(economia)}.</strong>}
           </p>
         )}
         {erro && <p className="text-sm font-bold text-erro">{erro}</p>}
