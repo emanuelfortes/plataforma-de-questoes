@@ -14,12 +14,16 @@ import {
   ASSINATURA,
   BENEFICIOS_ASSINATURA,
   BENEFICIOS_ELITE,
+  economiaPix,
   ELITE,
   formatarReais,
   LIMITE_GRATIS_DIA,
+  PIX_LIGADO,
   precoDoPlano,
   PROMOCAO,
   promocaoAberta,
+  rotuloMeses,
+  totalPix,
 } from "@/lib/planos";
 import { obterSessao } from "@/lib/sessao";
 import { cn, formatarNumero } from "@/lib/utils";
@@ -402,6 +406,7 @@ function PrecoPlano({ plano, normal }: { plano: "basico" | "elite"; normal: numb
           Total com o Basic: <strong className="text-texto">{formatarReais(valor)}/mês</strong>
           {valor < normal && <span className="ml-1.5 line-through">{formatarReais(normal)}</span>}
         </p>
+        <PacotesPix plano={plano} valor={valor} />
       </>
     );
   }
@@ -415,6 +420,7 @@ function PrecoPlano({ plano, normal }: { plano: "basico" | "elite"; normal: numb
         <span className="text-base font-bold text-suave">/mês</span>
       </p>
       <p className="text-sm text-suave">cancele quando quiser</p>
+      <PacotesPix plano={plano} valor={valor} />
       {promocaoAberta() && (
         <p className="mt-3 rounded-xl border border-destaque/50 bg-destaque-suave px-3 py-2 text-sm font-bold text-destaque">
           ⚠️ Assine até {PROMOCAO.ate.split("-").reverse().join("/")} e pague esse valor para sempre.
@@ -523,6 +529,30 @@ function Titulo({ selo, titulo, texto }: { selo: string; titulo: string; texto?:
       <p className="text-xs font-extrabold uppercase tracking-[.12em] text-marca-clara">{selo}</p>
       <h2 className="mt-2 text-3xl font-extrabold tracking-[-.02em] sm:text-4xl">{titulo}</h2>
       {texto && <p className="mt-3 text-suave">{texto}</p>}
+    </div>
+  );
+}
+
+/** Os pacotes do Pix com desconto (2 e 3 meses), embaixo do preço mensal do plano. O cartão segue como o preço principal. */
+function PacotesPix({ plano, valor }: { plano: "basico" | "elite"; valor: number }) {
+  if (!PIX_LIGADO || economiaPix(plano, valor, 3) <= 0) return null;
+  return (
+    <div className="mt-3 rounded-xl border border-borda bg-camada/60 px-3 py-2.5 text-sm">
+      <p className="font-bold">⚡ Ou no Pix, de uma vez:</p>
+      <ul className="mt-1.5 space-y-1 text-suave">
+        {([2, 3] as const).map((meses) => {
+          const total = totalPix(plano, valor, meses);
+          return (
+            <li key={meses} className="flex items-baseline justify-between gap-2">
+              <span>{rotuloMeses(meses)}</span>
+              <span className="text-right">
+                <strong className="text-texto">{formatarReais(total)}</strong>{" "}
+                <span className="text-xs">({formatarReais(total / meses)}/mês)</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
