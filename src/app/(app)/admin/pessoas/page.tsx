@@ -2,48 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BotaoMonitor } from "@/components/admin/botao-monitor";
 import { BotaoPixLiberado } from "@/components/admin/botao-pix-liberado";
-import { CabecalhoPagina, CardMetrica, classeCabecalhoTabela, Secao, Selo } from "@/components/admin/kit";
+import { CabecalhoPagina, CardMetrica, classeCabecalhoTabela, LinkBotao, Secao, Selo } from "@/components/admin/kit";
 import { formatarCelular } from "@/lib/documentos";
-import { LIMITE_GRATIS_DIA, PIX_LIGADO } from "@/lib/planos";
+import { PIX_LIGADO } from "@/lib/planos";
 import { cn, formatarNumero } from "@/lib/utils";
-import {
-  listarPessoas,
-  resumoPessoas,
-  ROTULO_SITUACAO,
-  type FiltroPessoas,
-  type Situacao,
-} from "@/server/pessoas";
+import { dataCurta, horaCurta } from "@/server/ficha-aluno";
+import { listarPessoas, resumoPessoas, type FiltroPessoas } from "@/server/pessoas";
 
 export const metadata: Metadata = { title: "Pessoas" };
 
-const TOM_SITUACAO: Record<Situacao, "acerto" | "marca" | "destaque" | "erro" | "neutro"> = {
-  assinante: "acerto",
-  cancelado: "destaque",
-  pendente: "marca",
-  gratis: "neutro",
-  monitor: "destaque",
-  equipe: "marca",
-};
-
+// Só os dados de cadastro. Assinatura, pagamentos e cancelamentos de todos ficam no painel do Financeiro.
 const ABAS: { filtro: FiltroPessoas; rotulo: string }[] = [
   { filtro: "todos", rotulo: "Todos" },
-  { filtro: "assinante", rotulo: "Assinantes" },
-  { filtro: "gratis", rotulo: "Plano grátis" },
-  { filtro: "cancelado", rotulo: "Cancelaram" },
-  { filtro: "pendente", rotulo: "Pendentes" },
   { filtro: "monitor", rotulo: "Monitores" },
   { filtro: "equipe", rotulo: "Equipe" },
 ];
-
-const dataCurta = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
-
-/** Embaixo da situação: como paga e até quando vai o acesso (os detalhes ficam na ficha do aluno). */
-function detalheAcesso(a: { pix: boolean; status: string; acessoAte: Date | null } | null) {
-  if (!a?.acessoAte || a.acessoAte.getTime() <= Date.now()) return null;
-  if (a.status === "authorized" && !a.pix) return "cartão, renova sozinho";
-  if (a.status === "paused") return `cobrança recusada, acesso até ${dataCurta(a.acessoAte)}`;
-  return `${a.pix ? "Pix" : "acesso"} até ${dataCurta(a.acessoAte)}`;
-}
 
 type Params = Promise<{ situacao?: string; q?: string; pagina?: string }>;
 
@@ -57,6 +30,7 @@ export default async function PaginaPessoas({ searchParams }: { searchParams: Pa
   const [resumo, lista] = await Promise.all([resumoPessoas(), listarPessoas({ filtro, busca, pagina })]);
   const contagem = (f: FiltroPessoas) =>
     f === "todos" ? resumo.cadastrados + resumo.porSituacao.equipe + resumo.porSituacao.monitor : resumo.porSituacao[f];
+  const porcento = (n: number) => (resumo.cadastrados ? `${Math.round((n / resumo.cadastrados) * 100)}% dos cadastrados` : "");
 
   const link = (mudancas: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
@@ -69,29 +43,20 @@ export default async function PaginaPessoas({ searchParams }: { searchParams: Pa
     <>
       <CabecalhoPagina
         titulo="Pessoas"
-        subtitulo="Quem se cadastrou, quem assina e quem usa o plano grátis. Clique no nome para ver a ficha: situação explicada, linha do tempo com dia e hora e o estudo. Monitor tem tudo liberado como aluno, sem pagar e sem acesso a esta área."
+        subtitulo="Dados de cadastro de quem entrou na plataforma. Quem assina, quem cancelou e quem está no grátis fica no Financeiro. Clique no nome para ver a ficha completa. Monitor tem tudo liberado como aluno, sem pagar e sem acesso a esta área."
+        acoes={<LinkBotao href="/admin/financeiro#alunos">Ver assinaturas no Financeiro</LinkBotao>}
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <CardMetrica rotulo="Cadastrados" valor={formatarNumero(resumo.cadastrados)} dica="alunos (sem equipe e monitores)" destaque />
         <CardMetrica
-          rotulo="Cadastrados"
-          valor={formatarNumero(resumo.cadastrados)}
-          dica={`+${resumo.novos7} nos últimos 7 dias`}
+          rotulo="Novos"
+          valor={`+${formatarNumero(resumo.novos7)}`}
+          dica={`nos últimos 7 dias · +${formatarNumero(resumo.novos30)} em 30`}
           tom="acerto"
         />
-        <CardMetrica
-          rotulo="Assinantes ativos"
-          valor={formatarNumero(resumo.porSituacao.assinante)}
-          dica={`${String(resumo.conversao).replace(".", ",")}% dos cadastrados`}
-          destaque
-        />
-        <CardMetrica rotulo="Plano grátis" valor={formatarNumero(resumo.porSituacao.gratis)} dica={`${LIMITE_GRATIS_DIA} questões por dia`} />
-        <CardMetrica
-          rotulo="Cancelaram"
-          valor={formatarNumero(resumo.porSituacao.cancelado)}
-          dica="ainda com acesso até o fim do mês pago"
-          tom={resumo.porSituacao.cancelado ? "destaque" : "normal"}
-        />
+        <CardMetrica rotulo="Com celular" valor={formatarNumero(resumo.comCelular)} dica={porcento(resumo.comCelular)} />
+        <CardMetrica rotulo="E-mail confirmado" valor={formatarNumero(resumo.confirmados)} dica={porcento(resumo.confirmados)} />
       </div>
 
       <Secao>
@@ -134,9 +99,9 @@ export default async function PaginaPessoas({ searchParams }: { searchParams: Pa
               <thead className="text-left">
                 <tr className={classeCabecalhoTabela}>
                   <th className="px-4 py-3 sm:px-5">Pessoa</th>
-                  <th className="px-3">Situação</th>
-                  <th className="px-3 text-right">Questões</th>
+                  <th className="px-3">Celular</th>
                   <th className="px-3">Cadastro</th>
+                  <th className="px-3 text-right">Questões</th>
                   <th className="px-3 sm:pr-5">
                     <span className="sr-only">Monitor</span>
                   </th>
@@ -153,23 +118,31 @@ export default async function PaginaPessoas({ searchParams }: { searchParams: Pa
                         {p.email}
                         {!p.emailConfirmado && " · e-mail não confirmado"}
                       </span>
-                      {p.telefone && (
+                      {(p.situacao === "monitor" || p.situacao === "equipe") && (
+                        <span className="mt-1 block">
+                          <Selo tom={p.situacao === "monitor" ? "destaque" : "marca"}>{p.situacao === "monitor" ? "Monitor" : "Equipe"}</Selo>
+                        </span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-3">
+                      {p.telefone ? (
                         <a
                           href={`https://wa.me/55${p.telefone}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="block text-xs font-bold text-marca-clara hover:underline"
+                          className="text-xs font-bold text-marca-clara hover:underline"
                         >
                           {formatarCelular(p.telefone)}
                         </a>
+                      ) : (
+                        <span className="text-xs text-suave">sem celular</span>
                       )}
                     </td>
-                    <td className="px-3">
-                      <Selo tom={TOM_SITUACAO[p.situacao]}>{ROTULO_SITUACAO[p.situacao]}</Selo>
-                      {detalheAcesso(p.assinatura) && <span className="mt-0.5 block text-xs text-suave">{detalheAcesso(p.assinatura)}</span>}
+                    <td className="whitespace-nowrap px-3 tabular-nums">
+                      {dataCurta(p.criadoEm)}
+                      <span className="block text-xs text-suave">às {horaCurta(p.criadoEm)}</span>
                     </td>
                     <td className="px-3 text-right tabular-nums">{formatarNumero(p.resolvidas)}</td>
-                    <td className="whitespace-nowrap px-3 tabular-nums text-suave">{dataCurta(p.criadoEm)}</td>
                     <td className="px-3 text-right sm:pr-5">
                       {p.situacao !== "equipe" && (
                         <span className="inline-flex flex-col items-end gap-1.5">

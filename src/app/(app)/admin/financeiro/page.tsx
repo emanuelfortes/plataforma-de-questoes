@@ -2,11 +2,12 @@ import { CreditCard, QrCode } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CabecalhoPagina, CardMetrica, classeCabecalhoTabela, Secao, Selo } from "@/components/admin/kit";
+import { ABAS_PAINEL, PainelAlunos } from "@/components/admin/painel-alunos";
 import { formatarReais, PREFIXO_REFERENCIA } from "@/lib/planos";
 import { cn } from "@/lib/utils";
 import { conferirCobrancasPendentes, resumoFaturamento, type FormaPagamento } from "@/server/assinatura";
 import { FOLGA_COBRANCA_DIAS, PREFIXO_CARTAO_EFI } from "@/server/assinatura-efi";
-import { resumoPessoas } from "@/server/pessoas";
+import { painelDeAlunos, type FiltroPainel } from "@/server/painel-alunos";
 
 export const metadata: Metadata = { title: "Financeiro" };
 
@@ -68,16 +69,32 @@ const FORMAS: { valor?: FormaPagamento; rotulo: string }[] = [
   { valor: "cartao", rotulo: "Cartão" },
 ];
 
-export default async function PaginaFinanceiro({ searchParams }: { searchParams: Promise<{ forma?: string }> }) {
-  const { forma: formaUrl } = await searchParams;
-  const forma = formaUrl === "pix" || formaUrl === "cartao" ? formaUrl : undefined;
+type Params = Promise<{ forma?: string; situacao?: string; q?: string; pagina?: string }>;
+
+export default async function PaginaFinanceiro({ searchParams }: { searchParams: Params }) {
+  const sp = await searchParams;
+  const forma = sp.forma === "pix" || sp.forma === "cartao" ? sp.forma : undefined;
+  const filtro = (ABAS_PAINEL.some((a) => a.filtro === sp.situacao) ? sp.situacao : "todos") as FiltroPainel;
+  const busca = (sp.q ?? "").slice(0, 100);
+  const pagina = Math.max(1, Number.parseInt(sp.pagina ?? "1", 10) || 1);
   // Cobrança do cartão que ainda não entrou (sem esperar a conferência diária das 6h).
   await conferirCobrancasPendentes();
-  const [r, pessoas] = await Promise.all([resumoFaturamento(forma), resumoPessoas()]);
+  const [r, painel] = await Promise.all([resumoFaturamento(forma), painelDeAlunos({ filtro, busca, pagina })]);
+  const n = (f: FiltroPainel) => painel.contagem[f] ?? 0;
+
+  /** Link para a própria página mudando só o que foi pedido (aba, busca, página do painel e forma das cobranças). */
+  const link = (mudancas: Record<string, string | number | undefined>, ancora = "alunos") => {
+    const p = new URLSearchParams();
+    const atual = { situacao: filtro === "todos" ? undefined : filtro, q: busca || undefined, pagina: pagina > 1 ? pagina : undefined, forma, ...mudancas };
+    for (const [k, v] of Object.entries(atual)) if (v !== undefined && v !== "" && !(k === "pagina" && String(v) === "1")) p.set(k, String(v));
+    return `/admin/financeiro${p.size ? `?${p}` : ""}#${ancora}`;
+  };
+  const camposOcultos = Object.fromEntries(
+    Object.entries({ situacao: filtro === "todos" ? undefined : filtro, forma }).filter((e): e is [string, string] => !!e[1]),
+  );
   const mesAtual = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }).slice(0, 7);
   const doMes = r.porMes.find((m) => m.mes === mesAtual);
   const total = r.porMes.reduce((s, m) => s + Number(m.total), 0);
-  const recusadas = r.ultimos.filter((p) => p.status === "rejected").length;
 
   return (
     <>
@@ -100,17 +117,44 @@ export default async function PaginaFinanceiro({ searchParams }: { searchParams:
           tom="acerto"
         />
         <CardMetrica
-          rotulo="Conversão"
-          valor={`${String(pessoas.conversao).replace(".", ",")}%`}
-          dica={`${pessoas.porSituacao.assinante} de ${pessoas.cadastrados} cadastrados assinam`}
+          rotulo="Assinantes"
+          valor={String(n("assinante"))}
+          dica={`conversão de ${String(painel.conversao).replace(".", ",")}% (${painel.alunos} alunos cadastrados)`}
         />
         <CardMetrica
-          rotulo="Cancelamentos"
-          valor={String(r.porStatus.cancelled ?? 0)}
-          dica={recusadas ? plural(recusadas, "cobrança recusada recente", "cobranças recusadas recentes") : "desde o início"}
-          tom={recusadas ? "erro" : "normal"}
+          rotulo="Cancelaram"
+          valor={String(n("cancelou"))}
+          dica={[
+            "ainda com acesso",
+            plural(n("ex"), "ex-assinante", "ex-assinantes"),
+            ...(n("recusada") ? [plural(n("recusada"), "cobrança recusada", "cobranças recusadas")] : []),
+          ].join(" · ")}
+          tom={n("cancelou") || n("recusada") ? "destaque" : "normal"}
         />
       </div>
+
+      <Secao
+        titulo={
+          <span id="alunos" className="block scroll-mt-4">
+            Alunos e assinaturas
+            <span className="mt-0.5 block text-xs font-normal text-suave">
+              Todo mundo num lugar só: quem assina, quem cancelou (com dia e hora), quem está no grátis. Do movimento mais recente ao mais antigo. Clique no nome para ver a linha do tempo completa.
+            </span>
+          </span>
+        }
+      >
+        <PainelAlunos
+          linhas={painel.linhas}
+          contagem={painel.contagem}
+          filtro={filtro}
+          busca={busca}
+          pagina={pagina}
+          paginas={painel.paginas}
+          total={painel.total}
+          link={link}
+          camposOcultos={camposOcultos}
+        />
+      </Secao>
 
       <Secao titulo="Pix x cartão">
         <div className="grid gap-3 px-4 pb-5 sm:grid-cols-2 sm:px-5">
@@ -140,13 +184,13 @@ export default async function PaginaFinanceiro({ searchParams }: { searchParams:
       </Secao>
 
       <Secao
-        titulo="Últimas cobranças"
+        titulo={<span id="cobrancas" className="block scroll-mt-4">Últimas cobranças</span>}
         acao={
           <nav className="flex gap-1" aria-label="Forma de pagamento">
             {FORMAS.map((f) => (
               <Link
                 key={f.rotulo}
-                href={f.valor ? `/admin/financeiro?forma=${f.valor}` : "/admin/financeiro"}
+                href={link({ forma: f.valor }, "cobrancas")}
                 aria-current={forma === f.valor ? "page" : undefined}
                 className={cn(
                   "rounded-lg px-3 py-1 text-xs font-bold",

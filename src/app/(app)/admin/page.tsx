@@ -4,6 +4,7 @@ import { ultimosDias, rotuloDia } from "@/lib/datas";
 import { formatarReais } from "@/lib/planos";
 import { formatarNumero } from "@/lib/utils";
 import { conferirCobrancasPendentes, resumoFaturamento } from "@/server/assinatura";
+import { TOM_SITUACAO_ALUNO } from "@/server/ficha-aluno";
 import { cadastrosPorDia, resumoPessoas, ROTULO_SITUACAO, totaisConteudo } from "@/server/pessoas";
 import { usoDaPlataforma } from "@/server/uso";
 
@@ -129,7 +130,7 @@ export default async function PaginaVisaoGeral() {
                     <span className="block truncate text-sm font-bold">{p.nome}</span>
                     <span className="block truncate text-xs text-suave">{p.email}</span>
                   </span>
-                  <Selo tom={p.situacao === "assinante" ? "acerto" : "neutro"}>{ROTULO_SITUACAO[p.situacao]}</Selo>
+                  <Selo tom={TOM_SITUACAO_ALUNO[p.situacao]}>{ROTULO_SITUACAO[p.situacao]}</Selo>
                 </li>
               ))}
             </ul>

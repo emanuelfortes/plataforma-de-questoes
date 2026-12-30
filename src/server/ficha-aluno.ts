@@ -20,7 +20,7 @@ export const dataCurta = (d: Date) => d.toLocaleDateString("pt-BR", FUSO);
 export const horaCurta = (d: Date) => d.toLocaleTimeString("pt-BR", { ...FUSO, hour: "2-digit", minute: "2-digit" });
 const dataHora = (d: Date) => `${dataCurta(d)} às ${horaCurta(d)}`;
 const reais = (centavos: number) => formatarReais(centavos / 100);
-const nomePlano = (centavosDoMes: number) => (valorEhElite(centavosDoMes) ? ELITE.nome : ASSINATURA.nome);
+export const nomePlano = (centavosDoMes: number) => (valorEhElite(centavosDoMes) ? ELITE.nome : ASSINATURA.nome);
 const umMesDepois = (d: Date) => {
   const r = new Date(d);
   r.setMonth(r.getMonth() + 1);
@@ -92,7 +92,7 @@ export const TOM_COBRANCA: Record<string, Tom> = {
 };
 
 /** A assinatura que vale agora (a mesma regra de assinaturaDoUsuario): a ativa; senão, a de acesso mais longo. */
-function assinaturaQueVale(lista: Assinatura[]) {
+export function assinaturaQueVale(lista: Assinatura[]) {
   return (
     [...lista].sort(
       (a, b) =>
@@ -104,9 +104,51 @@ function assinaturaQueVale(lista: Assinatura[]) {
 }
 
 /** Data da próxima cobrança do cartão ativo (o acesso vai até ela, mais a folga da Efí). */
-function proximaCobranca(a: Assinatura) {
+export function proximaCobranca(a: Pick<Assinatura, "id" | "acessoAte">) {
   if (!a.acessoAte) return null;
   return ehCartaoEfi(a.id) ? new Date(a.acessoAte.getTime() - FOLGA_COBRANCA_DIAS * DIA) : a.acessoAte;
+}
+
+/** Situação do aluno no painel do Financeiro e na ficha (a mesma regra nos dois lugares). */
+export type SituacaoAluno = "assinante" | "cancelou" | "recusada" | "pendente" | "ex" | "gratis" | "monitor" | "equipe";
+
+export const ROTULO_SITUACAO_ALUNO: Record<SituacaoAluno, string> = {
+  assinante: "Assinante",
+  cancelou: "Cancelou (ainda com acesso)",
+  recusada: "Cobrança recusada",
+  pendente: "Pagamento pendente",
+  ex: "Ex-assinante",
+  gratis: "Plano grátis",
+  monitor: "Monitor",
+  equipe: "Equipe",
+};
+
+export const TOM_SITUACAO_ALUNO: Record<SituacaoAluno, Tom> = {
+  assinante: "acerto",
+  cancelou: "destaque",
+  recusada: "erro",
+  pendente: "marca",
+  ex: "neutro",
+  gratis: "neutro",
+  monitor: "destaque",
+  equipe: "marca",
+};
+
+/** Em que situação o aluno está agora, pela assinatura que vale e por já ter pago alguma vez. */
+export function situacaoAluno(vale: Pick<Assinatura, "id" | "status" | "acessoAte"> | null, pagouAlguma: boolean, monitor: boolean, admin: boolean): SituacaoAluno {
+  if (admin) return "equipe";
+  if (monitor) return "monitor";
+  if (!vale) return "gratis";
+  const comAcesso = !!vale.acessoAte && vale.acessoAte.getTime() > Date.now();
+  if (vale.status === "authorized" && !ehPix(vale.id)) return "assinante";
+  if (comAcesso) {
+    if (vale.status === "cancelled") return "cancelou";
+    if (vale.status === "paused") return "recusada";
+    return "assinante";
+  }
+  if (pagouAlguma) return "ex";
+  if (vale.status === "pending") return "pendente";
+  return "gratis";
 }
 
 function cancelamentoDe(a: Assinatura, eventos: Evento[]) {
