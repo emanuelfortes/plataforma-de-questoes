@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { AbrirNoNavegador } from "@/components/abrir-no-navegador";
 import { BotaoAssinar, BotaoCancelar, BotaoTrocarPlano } from "@/components/assinatura/botoes";
@@ -273,10 +274,7 @@ export default async function PaginaAssinatura({
           ))}
           <p className="text-xs leading-relaxed text-suave">
             Pagamento seguro {processador === "Efí" ? "pela Efí" : "pelo Mercado Pago"}.{" "}
-            {CARTAO_LIGADO
-              ? `No cartão de crédito, a cobrança é automática todo mês e você pode cancelar quando quiser${pix ? `; no Pix, você paga 1, 2 ou 3 meses de uma vez (${DIAS_PIX} dias por mês) e não renova sozinho` : ""}.`
-              : `No Pix, você paga 1, 2 ou 3 meses de uma vez (${DIAS_PIX} dias por mês) e não renova sozinho: avisamos por e-mail perto do fim.`}{" "}
-            Você tem 7 dias para desistir com reembolso.
+            {pix && `Cada mês do Pix vale ${DIAS_PIX} dias de acesso. `}Você tem 7 dias para desistir com reembolso.
             {promocao &&
               (CARTAO_LIGADO
                 ? " Se cancelar e assinar de novo depois da promoção, vale o preço normal."
@@ -376,32 +374,98 @@ function CartaoPlano({
           </li>
         ))}
       </ul>
-      {/* Com a Public Key, o cartão é digitado aqui (checkout transparente); sem ela, vai para o Mercado Pago. */}
-      {!CARTAO_LIGADO ? null : cartaoEfi ? (
-        <FormularioCartaoEfi {...cartaoEfi} rotulo={rotulo} plano={plano} cupom={cupom} />
-      ) : pausaCartao ? (
-        <p className="rounded-xl border border-erro/40 bg-erro-suave p-4 text-sm leading-relaxed">
-          <strong className="text-erro">O Mercado Pago recusou o cartão por segurança.</strong> Tentar de novo agora
-          costuma dar a mesma recusa, então o cartão volta às{" "}
-          {pausaCartao.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}.
-          {pix ? "Pague com Pix aqui embaixo: libera na hora." : "Tente de novo nesse horário."}
+      {/* As formas de pagar, explicadas onde o aluno paga. O cartão vem primeiro (renova sozinho). */}
+      <div className="space-y-3">
+        <p className="text-xs font-extrabold uppercase tracking-[.06em] text-suave">
+          {CARTAO_LIGADO && pix ? "Escolha como pagar" : "Como pagar"}
         </p>
-      ) : chavePublica ? (
-        <FormularioCartao chavePublica={chavePublica} email={email} rotulo={rotulo} plano={plano} valor={valor} />
-      ) : (
-        <BotaoAssinar rotulo={rotulo} plano={plano} />
-      )}
-      {pix && (
-      <div className={cn("space-y-3", CARTAO_LIGADO && "border-t border-borda pt-4")}>
-        <p className="text-sm text-suave">
-          {renovando ? "Renove com Pix:" : CARTAO_LIGADO ? "Prefere Pix?" : "Pague com Pix:"}{" "}
-          {pacotesPix
-            ? `${formatarReais(valorPix)} por mês. ${economiaPix(plano, valorPix, 3) > 0 ? "Pagando 2 ou 3 meses de uma vez, sai mais barato." : "Escolha quantos meses quer pagar de uma vez."}`
-            : `${formatarReais(valorPix)} por ${DIAS_PIX} dias, sem renovação automática.`}
-        </p>
-        <PagamentoPix plano={plano} valor={valorPix} rotulo="Pagar com Pix" cupom={cupom} pacotes={pacotesPix} />
+        {CARTAO_LIGADO && (
+          <OpcaoPagamento
+            icone="💳"
+            titulo="Assinatura no cartão de crédito"
+            selo={pix ? "Mais prático" : undefined}
+            itens={[
+              `${formatarReais(valor)} por mês, cobrado sozinho: você não precisa lembrar de pagar`,
+              "Só o valor do mês é cobrado, sem ocupar o limite do cartão",
+              "Cancele quando quiser, aqui mesmo na plataforma",
+            ]}
+          >
+            {/* Com a Public Key, o cartão é digitado aqui (checkout transparente); sem ela, vai para o Mercado Pago. */}
+            {cartaoEfi ? (
+              <FormularioCartaoEfi {...cartaoEfi} rotulo={rotulo} plano={plano} cupom={cupom} />
+            ) : pausaCartao ? (
+              <p className="rounded-xl border border-erro/40 bg-erro-suave p-4 text-sm leading-relaxed">
+                <strong className="text-erro">O Mercado Pago recusou o cartão por segurança.</strong> Tentar de novo
+                agora costuma dar a mesma recusa, então o cartão volta às{" "}
+                {pausaCartao.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}.
+                {pix ? " Pague com Pix aqui embaixo: libera na hora." : " Tente de novo nesse horário."}
+              </p>
+            ) : chavePublica ? (
+              <FormularioCartao chavePublica={chavePublica} email={email} rotulo={rotulo} plano={plano} valor={valor} />
+            ) : (
+              <BotaoAssinar rotulo={rotulo} plano={plano} />
+            )}
+          </OpcaoPagamento>
+        )}
+        {CARTAO_LIGADO && pix && <p className="text-center text-xs font-extrabold uppercase text-suave">ou</p>}
+        {pix && (
+          <OpcaoPagamento
+            icone="⚡"
+            titulo={renovando ? "Renovar no Pix" : "Pix"}
+            itens={[
+              pacotesPix
+                ? economiaPix(plano, valorPix, 3) > 0
+                  ? "Pague 1, 2 ou 3 meses de uma vez: 2 e 3 meses saem mais baratos"
+                  : `Pague 1, 2 ou 3 meses de uma vez, a ${formatarReais(valorPix)} por mês`
+                : `${formatarReais(valorPix)} por ${DIAS_PIX} dias de acesso`,
+              "Libera na hora, assim que o banco confirma",
+              renovando
+                ? "Renovando antes do fim, os dias novos começam quando os atuais acabarem"
+                : "Não renova sozinho: avisamos por e-mail antes de acabar",
+            ]}
+          >
+            <PagamentoPix plano={plano} valor={valorPix} rotulo="Pagar com Pix" cupom={cupom} pacotes={pacotesPix} />
+          </OpcaoPagamento>
+        )}
       </div>
-      )}
     </Card>
+  );
+}
+
+/** Uma forma de pagar dentro do plano: o que o aluno precisa saber dela e, embaixo, o pagamento. */
+function OpcaoPagamento({
+  icone,
+  titulo,
+  selo,
+  itens,
+  children,
+}: {
+  icone: string;
+  titulo: string;
+  selo?: string;
+  itens: string[];
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-3 rounded-2xl border border-borda bg-camada/50 p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="font-extrabold">
+          <span aria-hidden>{icone} </span>
+          {titulo}
+        </p>
+        {selo && (
+          <span className="rounded-full bg-marca-suave px-2.5 py-0.5 text-[11px] font-extrabold text-marca-clara">{selo}</span>
+        )}
+      </div>
+      <ul className="space-y-1.5 text-sm text-texto/85">
+        {itens.map((t) => (
+          <li key={t} className="flex items-start gap-2">
+            <Check className="mt-0.5 size-4 shrink-0 text-acerto" aria-hidden />
+            {t}
+          </li>
+        ))}
+      </ul>
+      {children}
+    </div>
   );
 }
