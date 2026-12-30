@@ -37,6 +37,14 @@ const ABAS: { filtro: FiltroPessoas; rotulo: string }[] = [
 
 const dataCurta = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 
+/** Embaixo da situação: como paga e até quando vai o acesso (os detalhes ficam na ficha do aluno). */
+function detalheAcesso(a: { pix: boolean; status: string; acessoAte: Date | null } | null) {
+  if (!a?.acessoAte || a.acessoAte.getTime() <= Date.now()) return null;
+  if (a.status === "authorized" && !a.pix) return "cartão, renova sozinho";
+  if (a.status === "paused") return `cobrança recusada, acesso até ${dataCurta(a.acessoAte)}`;
+  return `${a.pix ? "Pix" : "acesso"} até ${dataCurta(a.acessoAte)}`;
+}
+
 type Params = Promise<{ situacao?: string; q?: string; pagina?: string }>;
 
 // exigirAdmin() já roda no layout de /admin; as consultas daqui só leem dados.
@@ -61,7 +69,7 @@ export default async function PaginaPessoas({ searchParams }: { searchParams: Pa
     <>
       <CabecalhoPagina
         titulo="Pessoas"
-        subtitulo="Quem se cadastrou, quem assina e quem usa o plano grátis. Monitor tem tudo liberado como aluno, sem pagar e sem acesso a esta área."
+        subtitulo="Quem se cadastrou, quem assina e quem usa o plano grátis. Clique no nome para ver a ficha: situação explicada, linha do tempo com dia e hora e o estudo. Monitor tem tudo liberado como aluno, sem pagar e sem acesso a esta área."
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -138,7 +146,9 @@ export default async function PaginaPessoas({ searchParams }: { searchParams: Pa
                 {lista.pessoas.map((p) => (
                   <tr key={p.id} className="border-t border-borda">
                     <td className="px-4 py-2.5 sm:px-5">
-                      <span className="block font-bold">{p.nome}</span>
+                      <Link href={`/admin/pessoas/${p.id}`} className="block font-bold hover:text-marca-clara hover:underline">
+                        {p.nome}
+                      </Link>
                       <span className="block text-xs text-suave">
                         {p.email}
                         {!p.emailConfirmado && " · e-mail não confirmado"}
@@ -156,6 +166,7 @@ export default async function PaginaPessoas({ searchParams }: { searchParams: Pa
                     </td>
                     <td className="px-3">
                       <Selo tom={TOM_SITUACAO[p.situacao]}>{ROTULO_SITUACAO[p.situacao]}</Selo>
+                      {detalheAcesso(p.assinatura) && <span className="mt-0.5 block text-xs text-suave">{detalheAcesso(p.assinatura)}</span>}
                     </td>
                     <td className="px-3 text-right tabular-nums">{formatarNumero(p.resolvidas)}</td>
                     <td className="whitespace-nowrap px-3 tabular-nums text-suave">{dataCurta(p.criadoEm)}</td>

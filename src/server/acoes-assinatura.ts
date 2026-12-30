@@ -27,6 +27,7 @@ import {
 } from "./assinatura";
 import { assinarComCartaoEfi, CartaoRecusadoEfi } from "./assinatura-efi";
 import { efiCartaoAtivo, efiPixAtivo, ErroEfi, textoDoErroEfi } from "./efi";
+import { comOrigem } from "./eventos-assinatura";
 import { cepValido, cpfValido, soDigitos, telefoneValido, UFS } from "@/lib/documentos";
 
 const planoSchema = z.enum(["basico", "elite"]);
@@ -226,7 +227,8 @@ export async function cancelar():Promise<{ ok: boolean; erro?: string }> {
   const a = await assinaturaDoUsuario(usuario.id);
   if (!a || a.status === "cancelled") return { ok: false, erro: "Você não tem assinatura ativa." };
   try {
-    await cancelarAssinatura(a.id);
+    // "aluno": a linha do tempo mostra que foi ele quem cancelou, com a hora.
+    await comOrigem("aluno", () => cancelarAssinatura(a.id));
   } catch (erro) {
     console.error("[assinatura] falha ao cancelar:", erro);
     return { ok: false, erro: "Não foi possível cancelar agora. Tente de novo ou fale conosco pelo WhatsApp." };
@@ -243,7 +245,7 @@ export async function trocarPlano(entrada: unknown): Promise<{ ok: boolean; erro
   const a = await assinaturaDoUsuario(usuario.id);
   if (!a || a.status !== "authorized") return { ok: false, erro: "Você não tem assinatura ativa." };
   try {
-    await mudarPlano(a.id, a.valorCentavos, plano.data satisfies Plano);
+    await comOrigem("aluno", () => mudarPlano(a.id, a.valorCentavos, plano.data satisfies Plano));
   } catch (erro) {
     console.error("[assinatura] falha ao trocar de plano:", erro);
     return { ok: false, erro: "Não foi possível trocar de plano agora. Tente de novo em alguns minutos." };

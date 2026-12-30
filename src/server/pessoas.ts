@@ -19,7 +19,7 @@ export const ROTULO_SITUACAO: Record<Situacao, string> = {
   equipe: "Equipe",
 };
 
-type UltimaAssinatura = { status: string; acessoAte: Date | null };
+type UltimaAssinatura = { id: string; status: string; acessoAte: Date | null };
 
 function classificar(email: string, a: UltimaAssinatura | undefined, monitor: boolean): Situacao {
   if (ehAdmin(email)) return "equipe";
@@ -37,6 +37,7 @@ function classificar(email: string, a: UltimaAssinatura | undefined, monitor: bo
 async function ultimasAssinaturas() {
   const linhas = await db
     .select({
+      id: assinaturas.id,
       usuarioId: assinaturas.usuarioId,
       status: assinaturas.status,
       acessoAte: assinaturas.acessoAte,
@@ -74,7 +75,12 @@ async function todasAsPessoas() {
   ]);
   const ehMonitor = new Set(listaMonitores.map((m) => m.id));
   const comPix = new Set(listaPix.map((m) => m.id));
-  return pessoas.map((p) => ({ ...p, pixLiberado: comPix.has(p.id), situacao: classificar(p.email, assinaturasPorUsuario.get(p.id), ehMonitor.has(p.id)) }));
+  return pessoas.map((p) => {
+    const a = assinaturasPorUsuario.get(p.id);
+    // Resumo da assinatura que vale, para a lista mostrar até quando vai o acesso.
+    const assinatura = a ? { pix: a.id.startsWith("pix:"), status: a.status, acessoAte: a.acessoAte } : null;
+    return { ...p, assinatura, pixLiberado: comPix.has(p.id), situacao: classificar(p.email, a, ehMonitor.has(p.id)) };
+  });
 }
 
 /** Totais para os cards da área do dono. */

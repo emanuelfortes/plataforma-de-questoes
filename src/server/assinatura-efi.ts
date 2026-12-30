@@ -5,6 +5,7 @@ import { db } from "@/db";
 import { assinaturas, pagamentos } from "@/db/schema";
 import { DIAS_PIX, PLANOS, PREFIXO_REFERENCIA, rotuloMeses, totalPix, type MesesPix, type Plano } from "@/lib/planos";
 import { condicoesDaMensal, type DadosPix } from "./assinatura";
+import { comOrigem, gravarAssinatura, gravarPagamento } from "./eventos-assinatura";
 import {
   cancelarAssinaturaEfi,
   consultarAssinaturaEfi,
@@ -183,10 +184,7 @@ export async function sincronizarPixEfi(txid: string) {
       cobradoEm: pagoEm ?? agora,
       atualizadoEm: agora,
     };
-    await db
-      .insert(pagamentos)
-      .values({ id: `efi-pix:${txid}`, ...cobranca })
-      .onConflictDoUpdate({ target: pagamentos.id, set: cobranca });
+    await gravarPagamento(`efi-pix:${txid}`, cobranca);
   }
   return status;
 }
@@ -241,14 +239,16 @@ export async function sincronizarAssinaturaCartaoEfi(subscriptionId: string) {
   }
   const agora = new Date();
   const valores = { usuarioId, status, valorCentavos: Math.round(s.value), acessoAte, atualizadaEm: agora };
-  await db
-    .insert(assinaturas)
-    .values({ id, ...valores, criadaEm: dataEfi(s.created_at) ?? agora })
-    .onConflictDoUpdate({ target: assinaturas.id, set: valores });
+  // Grava e registra na linha do tempo o que mudou (cancelou, pausou, trocou de plano).
+  await gravarAssinatura(id, valores, dataEfi(s.created_at) ?? agora, nossa ? { status: nossa.status, valorCentavos: nossa.valorCentavos } : null);
 
   for (const h of historico) {
     const pagamentoId = `${PREFIXO_CARTAO_EFI}${h.charge_id}`;
-    const [existe] = await db.select({ valor: pagamentos.valorCentavos }).from(pagamentos).where(eq(pagamentos.id, pagamentoId)).limit(1);
+    const [existe] = await db
+      .select({ valor: pagamentos.valorCentavos, status: pagamentos.status })
+      .from(pagamentos)
+      .where(eq(pagamentos.id, pagamentoId))
+      .limit(1);
     // O valor exato vem da cobrança (pode ter mudado com a troca de plano); só busca as que ainda não temos.
     const valorCentavos = existe?.valor ?? Math.round((await consultarCobrancaEfi(h.charge_id)).total);
     const cobranca = {
@@ -259,10 +259,7 @@ export async function sincronizarAssinaturaCartaoEfi(subscriptionId: string) {
       cobradoEm: dataEfi(h.created_at) ?? agora,
       atualizadoEm: agora,
     };
-    await db
-      .insert(pagamentos)
-      .values({ id: pagamentoId, ...cobranca })
-      .onConflictDoUpdate({ target: pagamentos.id, set: cobranca });
+    await gravarPagamento(pagamentoId, cobranca, existe?.status ?? null);
   }
   return { usuarioId, status, ultimaCobranca: ultima ? statusDaCobranca(ultima.status) : null };
 }
@@ -320,8 +317,11 @@ export async function assinarComCartaoEfi(
   if (recusada) {
     const chargeId = r.charge?.id ?? (await consultarAssinaturaEfi(id).catch(() => null))?.history?.at(-1)?.charge_id;
     const motivo = await motivoDaCobranca(chargeId);
-    await cancelarAssinaturaEfi(id).catch((erro) => console.error("[efi] falha ao cancelar assinatura recusada:", erro));
-    await sincronizarAssinaturaCartaoEfi(id).catch(() => null);
+    // Cancelada pelo sistema (não pelo aluno), para a linha do tempo.
+    await comOrigem("sistema", async () => {
+      await cancelarAssinaturaEfi(id).catch((erro) => console.error("[efi] falha ao cancelar assinatura recusada:", erro));
+      await sincronizarAssinaturaCartaoEfi(id).catch(() => null);
+    });
     throw new CartaoRecusadoEfi(motivo);
   }
   return situacao?.status ?? "pending";

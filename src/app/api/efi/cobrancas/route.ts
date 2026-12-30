@@ -1,5 +1,6 @@
 import { processarNotificacaoEfi } from "@/server/assinatura-efi";
 import { avisoAutorizado } from "@/server/aviso-efi";
+import { comOrigem } from "@/server/eventos-assinatura";
 
 // Avisos da API de Cobranças da Efí (assinatura no cartão e cada cobrança mensal). A URL vai em cada assinatura
 // (metadata.notification_url), com o segredo. O aviso traz só um token: as mudanças são buscadas na API.
@@ -23,7 +24,7 @@ export async function POST(requisicao: Request) {
   }
   if (!token || token.length > 200) return new Response("ok");
   try {
-    await processarNotificacaoEfi(token);
+    await comOrigem("aviso", () => processarNotificacaoEfi(token));
   } catch (erro) {
     console.error("[efi] falha ao processar aviso de cobrança:", erro);
     return new Response("erro", { status: 500 });

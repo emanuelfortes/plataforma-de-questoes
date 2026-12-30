@@ -1,5 +1,6 @@
 import { InvalidWebhookSignatureError, WebhookSignatureValidator } from "mercadopago";
 import { sincronizarAssinatura, sincronizarPagamento, sincronizarPix } from "@/server/assinatura";
+import { comOrigem } from "@/server/eventos-assinatura";
 
 // Avisos do Mercado Pago sobre assinaturas e Pix. Configure em Suas integrações > (aplicação
 // Nóbrega Questões) > Webhooks: URL https://riccardonobrega.com/api/mercadopago/webhook,
@@ -38,11 +39,13 @@ export async function POST(requisicao: Request) {
   }
 
   try {
-    if (tipo === "subscription_preapproval" || tipo === "preapproval") await sincronizarAssinatura(id);
-    else if (tipo === "subscription_authorized_payment" || tipo === "authorized_payment") await sincronizarPagamento(id);
-    // Pix: o aviso vem pelo notification_url de cada pagamento; o que não for desta plataforma é ignorado.
-    else if (tipo === "payment") await sincronizarPix(id);
-    // Outros tipos (planos...) não são desta integração: só confirmamos o recebimento.
+    await comOrigem("aviso", async () => {
+      if (tipo === "subscription_preapproval" || tipo === "preapproval") await sincronizarAssinatura(id);
+      else if (tipo === "subscription_authorized_payment" || tipo === "authorized_payment") await sincronizarPagamento(id);
+      // Pix: o aviso vem pelo notification_url de cada pagamento; o que não for desta plataforma é ignorado.
+      else if (tipo === "payment") await sincronizarPix(id);
+      // Outros tipos (planos...) não são desta integração: só confirmamos o recebimento.
+    });
   } catch (erro) {
     // Devolver erro faz o Mercado Pago tentar de novo mais tarde (a cada 15 minutos).
     console.error(`[mercadopago] falha ao processar ${tipo} ${id}:`, erro);

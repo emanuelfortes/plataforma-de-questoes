@@ -186,7 +186,13 @@ export default async function PaginaFinanceiro({ searchParams }: { searchParams:
                         {p.cobradoEm.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
                       </td>
                       <td className="px-3">
-                        <span className="block font-bold">{p.nome ?? "(conta excluída)"}</span>
+                        {p.usuarioId && p.nome ? (
+                          <Link href={`/admin/pessoas/${p.usuarioId}`} className="block font-bold hover:text-marca-clara hover:underline">
+                            {p.nome}
+                          </Link>
+                        ) : (
+                          <span className="block font-bold">{p.nome ?? "(conta excluída)"}</span>
+                        )}
                         {p.email && <span className="block text-xs text-suave">{p.email}</span>}
                       </td>
                       <td className="px-3">

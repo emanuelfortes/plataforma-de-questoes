@@ -39,3 +39,29 @@ export const pagamentos = sqliteTable(
   },
   (t) => [index("pagamentos_data").on(t.cobradoEm), index("pagamentos_assinatura").on(t.assinaturaId)],
 );
+
+/**
+ * Linha do tempo da assinatura de cada aluno: o que mudou e quando (cancelou, trocou de plano, cobrança recusada,
+ * estorno...). Gravada a partir de 30/12/2026 (src/server/eventos-assinatura.ts); antes disso só existem as datas de
+ * assinatura e de cada cobrança. A ficha do aluno em /admin/pessoas/[id] junta tudo.
+ */
+export const eventosAssinatura = sqliteTable(
+  "eventos_assinatura",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    usuarioId: text("usuario_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    assinaturaId: text("assinatura_id"),
+    pagamentoId: text("pagamento_id"),
+    /** assinatura (mudou a situação), plano (mudou o valor), pagamento (mudou a situação), monitor, pix_liberado. */
+    tipo: text("tipo").notNull(),
+    /** Antes e depois: situação (authorized, cancelled...), valor em centavos ou "sim"/"nao". */
+    de: text("de"),
+    para: text("para"),
+    /** Quem causou ou como o sistema soube: aluno, dono, aviso (Efí ou Mercado Pago), conferencia (diária), sistema. */
+    origem: text("origem").notNull(),
+    criadoEm: integer("criado_em", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [index("eventos_assinatura_usuario").on(t.usuarioId, t.criadoEm)],
+);

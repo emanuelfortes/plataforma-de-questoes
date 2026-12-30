@@ -12,6 +12,7 @@ import { chaveNome, semelhanca } from "@/lib/catalogo";
 import { avisosDoLote } from "@/lib/qualidade";
 import type { Dificuldade } from "@/lib/dificuldade";
 import { exigirAdmin } from "@/lib/sessao";
+import { comOrigem, registrarEvento } from "./eventos-assinatura";
 
 // 5 MB: bem acima de um lote gerado por IA (cerca de 100 questões dão 100 KB).
 const entrada = z.string().max(5_000_000, "Arquivo grande demais (máximo 5 MB). Divida em partes.");
@@ -264,6 +265,7 @@ export async function definirMonitor(entrada: unknown): Promise<{ ok: boolean; e
   if (!pessoa) return { ok: false, erro: "Pessoa não encontrada." };
   if (monitor) await db.insert(monitores).values({ usuarioId, criadoEm: new Date() }).onConflictDoNothing();
   else await db.delete(monitores).where(eq(monitores.usuarioId, usuarioId));
+  await comOrigem("dono", () => registrarEvento({ usuarioId, tipo: "monitor", para: monitor ? "sim" : "nao" }));
   revalidatePath("/admin/pessoas");
   return { ok: true };
 }
@@ -281,6 +283,7 @@ export async function definirPixLiberado(entrada: unknown): Promise<{ ok: boolea
   try {
     if (liberado) await db.insert(pixLiberado).values({ usuarioId, criadoEm: new Date() }).onConflictDoNothing();
     else await db.delete(pixLiberado).where(eq(pixLiberado.usuarioId, usuarioId));
+    await comOrigem("dono", () => registrarEvento({ usuarioId, tipo: "pix_liberado", para: liberado ? "sim" : "nao" }));
   } catch (erro) {
     console.error("[admin] pix liberado:", erro);
     return { ok: false, erro: "Falta criar a tabela (scripts/publicacao/pix-liberado.ts)." };

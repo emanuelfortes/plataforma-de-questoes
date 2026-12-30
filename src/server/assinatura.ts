@@ -9,6 +9,7 @@ import { DIAS_PIX, economiaPix, formatarReais, PIX_LIGADO, PLANOS, precoDoPlano,
 import { ehAdmin } from "@/lib/admin";
 import { emailRenovarPix, enviarEmail } from "./email";
 import { efiPixAtivo } from "./efi";
+import { gravarAssinatura, gravarPagamento } from "./eventos-assinatura";
 import {
   cancelarAssinaturaCartaoEfi,
   dadosDoPixEfi,
@@ -176,10 +177,7 @@ async function salvarAssinatura(a: AssinaturaMP) {
     ...(a.status === "authorized" && proxima ? { acessoAte: proxima } : {}),
     atualizadaEm: agora,
   };
-  await db
-    .insert(assinaturas)
-    .values({ id: a.id, ...valores, criadaEm: data(a.date_created) ?? agora })
-    .onConflictDoUpdate({ target: assinaturas.id, set: valores });
+  await gravarAssinatura(a.id, valores, data(a.date_created) ?? agora);
   return usuarioId;
 }
 
@@ -212,10 +210,7 @@ async function salvarPagamento(p: CobrancaMP, usuarioId: string) {
     cobradoEm: data(p.debit_date) ?? data(p.date_created) ?? agora,
     atualizadoEm: agora,
   };
-  await db
-    .insert(pagamentos)
-    .values({ id: String(p.id), ...valores })
-    .onConflictDoUpdate({ target: pagamentos.id, set: valores });
+  await gravarPagamento(String(p.id), valores);
 }
 
 /**
@@ -412,10 +407,7 @@ async function salvarPix(p: PagamentoMP) {
   // Pix gerado e não pago (aguardando ou expirado) não é cobrança: fica fora do faturamento.
   if (status === "pending" || status === "cancelled") return usuarioId;
   const cobranca = { assinaturaId: id, usuarioId, valorCentavos, status, cobradoEm: aprovado ?? data(p.date_created) ?? agora, atualizadoEm: agora };
-  await db
-    .insert(pagamentos)
-    .values({ id: String(p.id), ...cobranca })
-    .onConflictDoUpdate({ target: pagamentos.id, set: cobranca });
+  await gravarPagamento(String(p.id), cobranca);
   return usuarioId;
 }
 
@@ -667,6 +659,7 @@ export async function resumoFaturamento(forma?: FormaPagamento) {
     db
       .select({
         id: pagamentos.id,
+        usuarioId: pagamentos.usuarioId,
         assinaturaId: pagamentos.assinaturaId,
         valorCentavos: pagamentos.valorCentavos,
         status: pagamentos.status,

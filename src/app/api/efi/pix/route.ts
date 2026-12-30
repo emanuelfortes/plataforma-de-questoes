@@ -1,5 +1,6 @@
 import { sincronizarPixEfi } from "@/server/assinatura-efi";
 import { avisoAutorizado } from "@/server/aviso-efi";
+import { comOrigem } from "@/server/eventos-assinatura";
 
 // Avisos de Pix recebido na chave da Efí. Cadastrado por scripts/efi/configurar-webhook.ts com a URL
 // https://<site>/api/efi/pix?hmac=<EFI_WEBHOOK_SEGREDO>&ignorar= (a Efí acrescenta "/pix" no fim, que cai no "ignorar").
@@ -15,7 +16,9 @@ export async function POST(requisicao: Request) {
   const corpo = (await requisicao.json().catch(() => ({}))) as { pix?: { txid?: string }[] };
   const txids = [...new Set((corpo.pix ?? []).map((p) => p.txid).filter((t): t is string => !!t))];
   try {
-    for (const txid of txids) await sincronizarPixEfi(txid);
+    await comOrigem("aviso", async () => {
+      for (const txid of txids) await sincronizarPixEfi(txid);
+    });
   } catch (erro) {
     // Erro faz a Efí tentar de novo mais tarde.
     console.error("[efi] falha ao processar aviso de Pix:", txids, erro);

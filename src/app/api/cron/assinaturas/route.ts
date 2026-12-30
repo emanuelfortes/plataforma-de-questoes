@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { cobrancaAtiva, sincronizarTodas } from "@/server/assinatura";
 import { dispararAvisosSimulados } from "@/server/avisos-simulado";
+import { comOrigem } from "@/server/eventos-assinatura";
 import { dispararRelatoriosRanking } from "@/server/ranking-mensal";
 
 // Conferência diária das assinaturas no Mercado Pago (agendada em vercel.json).
@@ -24,6 +25,7 @@ export async function GET(requisicao: Request) {
   // Fecha o ranking do mês que acabou e manda um lote de relatórios (o resto sai nas visitas a /ranking e /estudar).
   await dispararRelatoriosRanking();
   if (!cobrancaAtiva()) return Response.json({ ok: true, motivo: "cobrança desligada" });
-  const resultado = await sincronizarTodas();
+  // "conferencia": o que mudar aqui aparece na linha do tempo como visto na conferência diária (até 24 h depois).
+  const resultado = await comOrigem("conferencia", () => sincronizarTodas());
   return Response.json({ ok: true, ...resultado });
 }
