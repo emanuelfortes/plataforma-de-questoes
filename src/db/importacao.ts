@@ -231,12 +231,14 @@ export function criarGravador(db: Db) {
         codigo: q.codigo,
         disciplinaId,
         // Questão de um título do CP ("Crimes contra a Pessoa") vai para a área do crime ("Feminicídio")
-        // quando o artigo ou o nome do crime deixa claro (data/ordem-areas.json).
+        // quando o artigo ou o nome do crime deixa claro; a de um título da CF ("Remédios Constitucionais"),
+        // para a subpasta ("Habeas Data") pelo artigo ou pelo assunto (data/ordem-areas.json).
         assuntoId: await idAssunto(
           disciplinaId,
           classificarArea(q.disciplina, q.assunto, {
             principal: q.enunciado,
             correta: q.alternativas.find((a) => a.letra === q.gabarito)?.texto,
+            alternativas: q.alternativas.filter((a) => a.letra !== q.gabarito).map((a) => a.texto).join(" | "),
             resto: [q.comentario ?? "", ...q.alternativas.filter((a) => a.letra !== q.gabarito).map((a) => a.texto)].join(" "),
             comentario: q.comentario,
             leiReferencia: q.leiReferencia,

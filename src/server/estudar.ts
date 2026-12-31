@@ -42,7 +42,7 @@ function organizarAreas(materia: string, areas: AreaArvore[]): ItemArvore[] {
         // ou, numa pasta de lei, as questões sem artigo definido.
         if (!pastaAtual || chaveNome(nome) !== chaveNome(pastaAtual.pasta)) return [{ tipo: "area", area: a }];
         restos.add(a.id);
-        const rotulo = pastaAtual.lei ? "Outras questões da lei" : `Demais ${pastaAtual.pasta.toLowerCase()}`;
+        const rotulo = pastaAtual.resto ?? (pastaAtual.lei ? "Outras questões da lei" : `Demais ${pastaAtual.pasta.toLowerCase()}`);
         return [{ tipo: "area", area: { ...a, nome: rotulo } }];
       }
       const itens = montar(e.areas, e);

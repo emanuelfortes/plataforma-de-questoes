@@ -1,5 +1,5 @@
 {
-  "_leia": "Ordem e pastas da tela de filtro, por matéria. Item: nome da área (texto), pasta { pasta, areas: [...] } (pode ter pastas dentro) ou área com classificação { area, artigos, termos?, exceto? }: a importação e scripts/publicacao/reclassificar-crimes.ts põem na área a questão que cita um desses artigos do CP ou cujo enunciado bate com 'termos' (regex). A área com o mesmo nome da pasta guarda o que não deu para classificar e aparece como 'Demais ...'. Área que não está aqui vai para o fim, em ordem alfabética. Nomes comparados sem maiúsculas, acentos e plural (chaveNome). Pasta de lei ({ pasta, lei, areas }): as áreas são faixas de artigos daquela lei (id de data/taxonomia.json), como os editais dividem; artigo com letra (24-A) entra na faixa do número.",
+  "_leia": "Ordem e pastas da tela de filtro, por matéria. Item: nome da área (texto), pasta { pasta, areas: [...] } (pode ter pastas dentro) ou área com classificação { area, artigos, termos?, exceto? }: a importação e scripts/publicacao/reclassificar-crimes.ts põem na área a questão que cita um desses artigos do CP ou cujo enunciado bate com 'termos' (regex). A área com o mesmo nome da pasta guarda o que não deu para classificar e aparece como 'Demais ...'. Área que não está aqui vai para o fim, em ordem alfabética. Nomes comparados sem maiúsculas, acentos e plural (chaveNome). Pasta de lei ({ pasta, lei, areas }): as áreas são faixas de artigos daquela lei (id de data/taxonomia.json), como os editais dividem; artigo com letra (24-A) entra na faixa do número. Pasta { pasta, lei, modo: \"artigos-e-termos\", resto?, areas } (títulos da Constituição, como no TEC): a área sai do artigo cobrado (\"103-A\" exato; sem área com a letra, a faixa do número) e, se ele não decide, do assunto escrito no enunciado (termos); todas as áreas da pasta se reorganizam entre si; o que mistura áreas de uma subpasta com área de resto (a de mesmo nome da subpasta) vai para ela. \"resto\" é o nome que a área de resto mostra na tela (\"Questões Mescladas de ...\").",
   "Língua Portuguesa": [
     "Interpretação de Texto",
     "Tipologia e Gêneros Textuais",
@@ -47,19 +47,496 @@
     "Direitos Sociais",
     "Nacionalidade",
     "Direitos Políticos e Partidos Políticos",
-    "Remédios Constitucionais",
+    {
+      "pasta": "Remédios Constitucionais",
+      "lei": "cf88",
+      "modo": "artigos-e-termos",
+      "resto": "Questões Mescladas de Remédios Constitucionais",
+      "areas": [
+        {
+          "area": "Habeas Corpus",
+          "artigos": [],
+          "termos": "habeas\\s+corpus"
+        },
+        {
+          "area": "Mandado de Segurança",
+          "artigos": [],
+          "termos": "mandados?\\s+de\\s+seguran[çc]a"
+        },
+        {
+          "area": "Mandado de Injunção",
+          "artigos": [],
+          "termos": "mandados?\\s+de\\s+injun[çc][ãa]o"
+        },
+        {
+          "area": "Habeas Data",
+          "artigos": [],
+          "termos": "habeas\\s+data"
+        },
+        {
+          "area": "Ação Popular",
+          "artigos": [],
+          "termos": "a[çc][ãa]o\\s+popular|a[çc][õo]es\\s+populares"
+        },
+        "Remédios Constitucionais"
+      ]
+    },
     "Aplicabilidade das Normas Constitucionais",
     "Controle de Constitucionalidade",
     "Organização do Estado",
     "Administração Pública na Constituição",
-    "Poder Legislativo e Processo Legislativo",
-    "Poder Executivo",
-    "Poder Judiciário",
-    "Funções Essenciais à Justiça",
-    "Segurança Pública na Constituição",
-    "Forças Armadas",
+    {
+      "pasta": "Poder Legislativo e Processo Legislativo",
+      "lei": "cf88",
+      "modo": "artigos-e-termos",
+      "resto": "Questões Mescladas de Poder Legislativo",
+      "areas": [
+        {
+          "area": "Do Congresso Nacional (arts. 44 a 47)",
+          "artigos": [
+            "44-47"
+          ],
+          "termos": "bicameral|legislatura"
+        },
+        {
+          "area": "Das Atribuições do Congresso Nacional (arts. 48 a 50)",
+          "artigos": [
+            "48-50"
+          ],
+          "termos": "compet[êe]ncia exclusiva do congresso|exclusivamente ao congresso"
+        },
+        {
+          "area": "Da Câmara dos Deputados (art. 51)",
+          "artigos": [
+            "51"
+          ],
+          "termos": "privativamente [àa] c[âa]mara|compet[êe]ncia privativa da c[âa]mara"
+        },
+        {
+          "area": "Do Senado Federal (art. 52)",
+          "artigos": [
+            "52"
+          ],
+          "termos": "privativamente ao senado|compet[êe]ncia privativa do senado"
+        },
+        {
+          "area": "Dos Deputados e Senadores (arts. 53 a 56)",
+          "artigos": [
+            "53-56"
+          ],
+          "termos": "imunidades?\\s+(?:parlamentar|material|formal)|perda do mandato|incompatibilidades?"
+        },
+        {
+          "area": "Das Reuniões (art. 57)",
+          "artigos": [
+            "57"
+          ],
+          "termos": "sess[ãa]o legislativa|sess[õo]es preparat[óo]rias|recesso|convoca[çc][ãa]o extraordin[áa]ria"
+        },
+        {
+          "area": "Das Comissões Parlamentares: Permanentes e Temporárias (art. 58)",
+          "artigos": [
+            "58"
+          ],
+          "termos": "comiss(?:[ãa]o|[õo]es)\\s+parlamentar|\\bCPIs?\\b|comiss(?:[ãa]o|[õo]es)\\s+(?:permanentes?|tempor[áa]rias?|representativa)"
+        },
+        {
+          "pasta": "Processo Legislativo",
+          "resto": "Questões Mescladas de Processo Legislativo",
+          "areas": [
+            {
+              "area": "Disposição Geral do Processo Legislativo (art. 59)",
+              "artigos": [
+                "59"
+              ],
+              "termos": "esp[ée]cies normativas"
+            },
+            {
+              "area": "Da Emenda à Constituição (art. 60)",
+              "artigos": [
+                "60"
+              ],
+              "termos": "emendas?\\s+[àa]\\s+constitui[çc][ãa]o|propostas?\\s+de\\s+emenda|cl[áa]usulas?\\s+p[ée]treas?"
+            },
+            {
+              "area": "Leis Ordinárias e Complementares",
+              "artigos": [
+                "69"
+              ],
+              "termos": "leis?\\s+complementar(?:es)?|leis?\\s+ordin[áa]rias?"
+            },
+            {
+              "area": "Medidas Provisórias",
+              "artigos": [
+                "62"
+              ],
+              "termos": "medidas?\\s+provis[óo]rias?"
+            },
+            {
+              "area": "Leis Delegadas",
+              "artigos": [
+                "68"
+              ],
+              "termos": "leis?\\s+delegadas?|delega[çc][ãa]o\\s+legislativa"
+            },
+            {
+              "area": "Resoluções e Decretos Legislativos",
+              "artigos": [],
+              "termos": "decretos?\\s+legislativos?|\\bresolu[çc](?:[ãa]o|[õo]es)\\b"
+            },
+            {
+              "area": "Fases do Processo Legislativo (Iniciativa, Discussão, Votação, Sanção/Veto, Promulgação, Publicação)",
+              "artigos": [
+                "61",
+                "63-67"
+              ],
+              "termos": "iniciativa\\s+(?:privativa|popular|reservada|legislativa)|\\bsan[çc][ãa]o\\b|\\bvetos?\\b|promulga[çc][ãa]o|casa revisora|casa iniciadora"
+            },
+            "Processo Legislativo"
+          ]
+        },
+        "Poder Legislativo e Processo Legislativo"
+      ]
+    },
+    {
+      "pasta": "Poder Executivo",
+      "lei": "cf88",
+      "modo": "artigos-e-termos",
+      "resto": "Questões Mescladas de Poder Executivo",
+      "areas": [
+        {
+          "area": "Do Presidente e do Vice-Presidente da República (arts. 76 a 83)",
+          "artigos": [
+            "76-83"
+          ],
+          "termos": "vac[âa]ncia|impedimento|posse do presidente|elei[çc][ãa]o (?:do|para) presidente|ausentar-se do pa[íi]s"
+        },
+        {
+          "area": "Das Atribuições do Presidente da República (art. 84)",
+          "artigos": [
+            "84"
+          ],
+          "termos": "compete privativamente ao presidente|compet[êe]ncias?\\s+privativas?\\s+do\\s+presidente|atribui[çc](?:[ãa]o|[õo]es) do presidente|decreto aut[ôo]nomo"
+        },
+        {
+          "area": "Da Responsabilidade do Presidente da República (arts. 85 e 86)",
+          "artigos": [
+            "85",
+            "86"
+          ],
+          "termos": "crimes?\\s+de\\s+responsabilidade|impeachment|infra[çc](?:[ãa]o|[õo]es)\\s+pena(?:l|is)\\s+comu(?:m|ns)|responsabilizado"
+        },
+        {
+          "area": "Dos Ministros de Estado (arts. 87 e 88)",
+          "artigos": [
+            "87",
+            "88"
+          ],
+          "termos": "ministros?\\s+de\\s+estado"
+        },
+        {
+          "area": "Do Conselho da República e do Conselho de Defesa Nacional (arts. 89 a 91)",
+          "artigos": [
+            "89-91"
+          ],
+          "termos": "conselho\\s+da\\s+rep[úu]blica|conselho\\s+de\\s+defesa\\s+nacional"
+        },
+        "Poder Executivo"
+      ]
+    },
+    {
+      "pasta": "Poder Judiciário",
+      "lei": "cf88",
+      "modo": "artigos-e-termos",
+      "resto": "Questões Mescladas de Poder Judiciário",
+      "areas": [
+        {
+          "area": "Das Disposições Gerais do Poder Judiciário (arts. 92 a 100)",
+          "artigos": [
+            "92-100"
+          ],
+          "termos": "quinto constitucional|precat[óo]rios?|estatuto da magistratura|vitaliciedade|inamovibilidade"
+        },
+        {
+          "area": "Do Supremo Tribunal Federal (arts. 101 a 103)",
+          "artigos": [
+            "101",
+            "102",
+            "103"
+          ],
+          "termos": "compete ao supremo|compet[êe]ncia (?:origin[áa]ria |recursal )?do (?:supremo|STF)|recurso extraordin[áa]rio|repercuss[ãa]o geral"
+        },
+        {
+          "area": "Das Súmulas Vinculantes (art. 103-A)",
+          "artigos": [
+            "103-A"
+          ],
+          "termos": "s[úu]mulas?\\s+vinculantes?"
+        },
+        {
+          "area": "Do Conselho Nacional de Justiça (art. 103-B)",
+          "artigos": [
+            "103-B"
+          ],
+          "termos": "\\bCNJ\\b|conselho\\s+nacional\\s+de\\s+justi[çc]a"
+        },
+        {
+          "area": "Do Superior Tribunal de Justiça (arts. 104 e 105)",
+          "artigos": [
+            "104",
+            "105"
+          ],
+          "termos": "compete ao superior tribunal de justi[çc]a|compet[êe]ncia (?:origin[áa]ria |recursal )?do (?:STJ|superior tribunal de justi[çc]a)|recurso especial"
+        },
+        {
+          "area": "Dos Tribunais Regionais Federais e dos Juízes Federais (arts. 106 a 110)",
+          "artigos": [
+            "106-110"
+          ],
+          "termos": "tribuna(?:l|is)\\s+regiona(?:l|is)\\s+federa(?:l|is)|\\bTRFs?\\b|ju[íi]z(?:es)?\\s+federa(?:l|is)|justi[çc]a\\s+federal"
+        },
+        {
+          "area": "Dos Tribunais e Juízes do Trabalho (arts. 111 a 117)",
+          "artigos": [
+            "111-117"
+          ],
+          "termos": "justi[çc]a\\s+do\\s+trabalho|\\bTST\\b|tribunal\\s+superior\\s+do\\s+trabalho|ju[íi]z(?:es)?\\s+do\\s+trabalho"
+        },
+        {
+          "area": "Dos Tribunais e Juízes Eleitorais (arts. 118 a 121)",
+          "artigos": [
+            "118-121"
+          ],
+          "termos": "justi[çc]a\\s+eleitoral|\\bTSE\\b|tribunal\\s+superior\\s+eleitoral|ju[íi]z(?:es)?\\s+eleitora(?:l|is)"
+        },
+        {
+          "area": "Dos Tribunais e Juízes Militares (arts. 122 a 124)",
+          "artigos": [
+            "122-124"
+          ],
+          "termos": "justi[çc]a\\s+militar|\\bSTM\\b|superior\\s+tribunal\\s+militar",
+          "exceto": "justi[çc]a\\s+militar\\s+(?:estadual|dos\\s+estados)"
+        },
+        {
+          "area": "Dos Tribunais e Juízes dos Estados (arts. 125 e 126)",
+          "artigos": [
+            "125",
+            "126"
+          ],
+          "termos": "justi[çc]a\\s+(?:estadual|dos\\s+estados|militar\\s+estadual)|tribunal\\s+de\\s+justi[çc]a\\s+do\\s+estado|varas?\\s+agr[áa]rias?|conflitos\\s+fundi[áa]rios"
+        },
+        "Poder Judiciário"
+      ]
+    },
+    {
+      "pasta": "Funções Essenciais à Justiça",
+      "lei": "cf88",
+      "modo": "artigos-e-termos",
+      "resto": "Questões Mescladas de Funções Essenciais à Justiça",
+      "areas": [
+        {
+          "pasta": "Ministério Público",
+          "resto": "Questões Mescladas de Ministério Público",
+          "areas": [
+            {
+              "area": "Princípios Institucionais do Ministério Público",
+              "artigos": [
+                "127"
+              ],
+              "termos": "indivisibilidade|independ[êe]ncia\\s+funcional|princ[íi]pios\\s+institucionais|autonomia\\s+funcional"
+            },
+            {
+              "area": "Funções Institucionais do Ministério Público",
+              "artigos": [
+                "129"
+              ],
+              "termos": "fun[çc](?:[ãa]o|[õo]es)\\s+institucion(?:al|ais)|a[çc][ãa]o\\s+penal\\s+p[úu]blica|controle\\s+externo\\s+da\\s+atividade\\s+policial|inqu[ée]rito\\s+civil"
+            },
+            {
+              "area": "Composição do Ministério Público",
+              "artigos": [
+                "128"
+              ],
+              "termos": "procurador-geral\\s+da\\s+rep[úu]blica|minist[ée]rio\\s+p[úu]blico\\s+da\\s+uni[ãa]o\\s+compreende|abrange:"
+            },
+            {
+              "area": "Garantias e Vedações do Ministério Público",
+              "artigos": [
+                "128"
+              ],
+              "termos": "vitaliciedade|inamovibilidade|irredutibilidade|vedad[oa]s?\\s+aos?\\s+membros?|veda[çc](?:[ãa]o|[õo]es)|exercer\\s+a\\s+advocacia|atividade\\s+pol[íi]tico-partid[áa]ria"
+            },
+            {
+              "area": "Ministério Público junto aos Tribunais de Contas (art. 130)",
+              "artigos": [
+                "130"
+              ],
+              "termos": "junto\\s+aos?\\s+tribuna(?:l|is)\\s+de\\s+contas"
+            },
+            {
+              "area": "Conselho Nacional do Ministério Público (art. 130-A)",
+              "artigos": [
+                "130-A"
+              ],
+              "termos": "\\bCNMP\\b|conselho\\s+nacional\\s+do\\s+minist[ée]rio\\s+p[úu]blico"
+            },
+            {
+              "area": "Ministério Público dos Estados e do Distrito Federal e Territórios",
+              "artigos": [
+                "128"
+              ],
+              "termos": "minist[ée]rios?\\s+p[úu]blicos?\\s+dos\\s+estados|procurador-geral\\s+de\\s+justi[çc]a|\\bMPDFT\\b"
+            },
+            "Ministério Público"
+          ]
+        },
+        {
+          "area": "Da Advocacia Pública (arts. 131 e 132)",
+          "artigos": [
+            "131",
+            "132"
+          ],
+          "termos": "advocacia-geral\\s+da\\s+uni[ãa]o|advocacia\\s+p[úu]blica|advogado-geral|procuradores?\\s+dos\\s+estados"
+        },
+        {
+          "area": "Da Advocacia Privada e da Defensoria Pública (arts. 133 a 135)",
+          "artigos": [
+            "133-135"
+          ],
+          "termos": "defensoria|advogado\\s+[ée]\\s+indispens[áa]vel|advocacia\\s+privada"
+        },
+        "Funções Essenciais à Justiça"
+      ]
+    },
+    {
+      "pasta": "Defesa do Estado e das Instituições Democráticas",
+      "lei": "cf88",
+      "modo": "artigos-e-termos",
+      "areas": [
+        {
+          "area": "Estado de Defesa e Estado de Sítio (arts. 136 a 141)",
+          "artigos": [
+            "136-141"
+          ],
+          "termos": "estados?\\s+de\\s+(?:defesa|s[íi]tio)"
+        },
+        {
+          "area": "Forças Armadas",
+          "artigos": [
+            "42",
+            "142",
+            "143"
+          ],
+          "termos": "for[çc]as\\s+armadas|servi[çc]o\\s+militar\\s+obrigat[óo]rio"
+        },
+        {
+          "area": "Segurança Pública na Constituição",
+          "artigos": [
+            "144"
+          ],
+          "termos": "seguran[çc]a\\s+p[úu]blica|pol[íi]cias?\\s+(?:federal|civil|civis|militar|militares|rodovi[áa]ria|ferrovi[áa]ria|penal|penais)|guardas?\\s+municipa(?:l|is)|bombeiros"
+        }
+      ]
+    },
     "Política Urbana",
-    "Ordem Social",
+    {
+      "pasta": "Ordem Social",
+      "lei": "cf88",
+      "modo": "artigos-e-termos",
+      "resto": "Questões Mescladas de Ordem Social",
+      "areas": [
+        {
+          "area": "Disposição Geral da Ordem Social (art. 193)",
+          "artigos": [
+            "193"
+          ],
+          "termos": "primado\\s+do\\s+trabalho"
+        },
+        {
+          "pasta": "Seguridade Social",
+          "areas": [
+            {
+              "area": "Disposições Gerais da Seguridade Social (arts. 194 e 195)",
+              "artigos": [
+                "194",
+                "195"
+              ],
+              "termos": "universalidade\\s+da\\s+cobertura|contribui[çc](?:[ãa]o|[õo]es)\\s+sociais|seguridade\\s+social\\s+compreende|financiamento\\s+da\\s+seguridade"
+            },
+            {
+              "area": "Da Saúde (arts. 196 a 200)",
+              "artigos": [
+                "196-200"
+              ],
+              "termos": "\\bsa[úu]de\\b|\\bSUS\\b|sangue|transplantes?"
+            },
+            {
+              "area": "Da Previdência Social (arts. 201 e 202)",
+              "artigos": [
+                "201",
+                "202"
+              ],
+              "termos": "previd[êe]ncia|aposentadoria"
+            },
+            {
+              "area": "Da Assistência Social (arts. 203 e 204)",
+              "artigos": [
+                "203",
+                "204"
+              ],
+              "termos": "assist[êe]ncia\\s+social"
+            }
+          ]
+        },
+        {
+          "area": "Da Educação, da Cultura e do Desporto (arts. 205 a 217)",
+          "artigos": [
+            "205-217"
+          ],
+          "termos": "educa[çc][ãa]o|\\bensino\\b|\\bcultura|desport|patrim[ôo]nio\\s+cultural"
+        },
+        {
+          "area": "Da Ciência e Tecnologia (arts. 218 e 219)",
+          "artigos": [
+            "218",
+            "219",
+            "219-A",
+            "219-B"
+          ],
+          "termos": "ci[êe]ncia|tecnologia|inova[çc][ãa]o"
+        },
+        {
+          "area": "Da Comunicação Social (arts. 220 a 224)",
+          "artigos": [
+            "220-224"
+          ],
+          "termos": "comunica[çc][ãa]o\\s+social|radiodifus[ãa]o|imprensa|empresas?\\s+jornal[íi]stica|\\bcensura|emissoras?|televis[ãa]o"
+        },
+        {
+          "area": "Do Meio Ambiente (art. 225)",
+          "artigos": [
+            "225"
+          ],
+          "termos": "meio\\s+ambiente|ecologicamente"
+        },
+        {
+          "area": "Da Família, da Criança, do Adolescente, do Jovem e do Idoso (arts. 226 a 230)",
+          "artigos": [
+            "226-230"
+          ],
+          "termos": "fam[íi]lia|casamento|uni[ãa]o\\s+est[áa]vel|crian[çc]as?|adolescentes?|\\bidos[oa]s?\\b|\\bjovens?\\b"
+        },
+        {
+          "area": "Dos Índios (arts. 231 e 232)",
+          "artigos": [
+            "231",
+            "232"
+          ],
+          "termos": "[íi]ndios|ind[íi]genas?|terras\\s+tradicionalmente"
+        },
+        "Ordem Social"
+      ]
+    },
     "Ordem Econômica"
   ],
   "Direitos Humanos": [

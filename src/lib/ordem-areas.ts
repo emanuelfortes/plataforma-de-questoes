@@ -6,8 +6,13 @@ import { chaveNome } from "./catalogo";
 
 /** Área que a importação consegue preencher sozinha: pelos artigos do CP citados ou pelo nome do crime. */
 export type AreaClassificada = { area: string; artigos: string[]; termos?: string; exceto?: string };
-/** Pasta; com `lei` (id de data/taxonomia.json) as áreas dela são faixas de artigos daquela lei. */
-export type PastaOrdem = { pasta: string; lei?: string; areas: EntradaOrdem[] };
+/**
+ * Pasta; com `lei` (id de data/taxonomia.json) as áreas dela são faixas de artigos daquela lei.
+ * `modo: "artigos-e-termos"` (títulos da Constituição): a área sai do artigo cobrado e, se ele não decide, do
+ * assunto escrito no enunciado (`termos`); todas as áreas da pasta se reorganizam entre si (ver classificarMisto).
+ * `resto`: nome que a área com o mesmo nome da pasta (o que não deu para classificar) mostra na tela.
+ */
+export type PastaOrdem = { pasta: string; lei?: string; modo?: "artigos-e-termos"; resto?: string; areas: EntradaOrdem[] };
 export type EntradaOrdem = string | AreaClassificada | PastaOrdem;
 
 const POR_MATERIA = new Map(
@@ -56,7 +61,7 @@ function montarBases(entradas: EntradaOrdem[]): Base[] {
     });
   const visitar = (lista: EntradaOrdem[]) => {
     for (const e of lista) {
-      if (typeof e === "string" || !("pasta" in e)) continue;
+      if (typeof e === "string" || !("pasta" in e) || e.modo) continue;
       const temBase = e.areas.some((x) => typeof x === "string" && chaveNome(x) === chaveNome(e.pasta));
       if (temBase) bases.push({ area: e.pasta, lei: e.lei, folhas: folhasDe(e.areas) });
       else visitar(e.areas);
@@ -67,6 +72,48 @@ function montarBases(entradas: EntradaOrdem[]): Base[] {
 }
 
 const BASES = new Map([...POR_MATERIA].map(([materia, entradas]) => [materia, montarBases(entradas)]));
+
+/** Área de uma pasta "artigos-e-termos"; `subpasta` é a pasta de dentro onde ela fica (Processo Legislativo). */
+type FolhaMista = Folha & { subpasta?: string };
+type GrupoMisto = {
+  pasta: string;
+  lei: string;
+  folhas: FolhaMista[];
+  /** Subpasta com área de resto ("Questões Mescladas de Processo Legislativo"): nome da área. */
+  restos: Map<string, string>;
+  /** Todas as áreas da pasta (chaveNome), inclusive a do resto: são as que se reorganizam. */
+  areas: Map<string, string>;
+};
+
+function montarGrupos(entradas: EntradaOrdem[]): GrupoMisto[] {
+  return entradas.flatMap((e) => {
+    if (typeof e === "string" || !("pasta" in e) || e.modo !== "artigos-e-termos") return [];
+    const g: GrupoMisto = { pasta: e.pasta, lei: e.lei ?? "cf88", folhas: [], restos: new Map(), areas: new Map() };
+    const visitar = (lista: EntradaOrdem[], pasta: string, subpasta?: string) => {
+      for (const x of lista) {
+        if (typeof x === "string") {
+          g.areas.set(chaveNome(x), x);
+          if (subpasta && chaveNome(x) === chaveNome(pasta)) g.restos.set(subpasta, x);
+        } else if ("pasta" in x) {
+          visitar(x.areas, x.pasta, x.pasta);
+        } else {
+          g.areas.set(chaveNome(x.area), x.area);
+          g.folhas.push({
+            area: x.area,
+            artigos: new Set(expandirArtigos(x.artigos)),
+            termos: x.termos ? new RegExp(x.termos, "i") : undefined,
+            exceto: x.exceto ? new RegExp(x.exceto, "i") : undefined,
+            subpasta,
+          });
+        }
+      }
+    };
+    visitar(e.areas, e.pasta);
+    return [g];
+  });
+}
+
+const GRUPOS = new Map([...POR_MATERIA].map(([materia, entradas]) => [materia, montarGrupos(entradas)]));
 
 // "art. 121", "arts. 155 e 157", "artigo 121-A". Ignora o que vem seguido de outra lei (CPP, CF, CTB, Lei nº...).
 const CITACAO = /\bart(?:igo)?s?\.?\s*(\d{1,3}(?:-[a-z])?)\b(?!\s*,?\s*(?:§[^,;]*,?\s*)?(?:d[aoe]s?\s+)?(?:cpp|cf\b|ctb|constitui|lei\b|lep\b|eca\b|c[óo]digo de processo|estatuto))/gi;
@@ -92,6 +139,8 @@ export type TextosClassificacao = {
   principal: string;
   /** Texto da alternativa correta (questão) ou verso (flashcard). */
   correta?: string;
+  /** As outras alternativas (sem o comentário). */
+  alternativas?: string;
   /** Comentário e demais alternativas. */
   resto?: string;
   /** Só o comentário (a parte "Fundamento" diz o artigo cobrado). */
@@ -121,12 +170,61 @@ function classificarPorLei(base: Base & { lei: string }, materia: string, t: Tex
 }
 
 /**
+ * Pasta "artigos-e-termos" (títulos da Constituição). Na ordem:
+ * 1. o artigo cobrado (referência legal e Fundamento do comentário; senão o citado no enunciado ou na resposta):
+ *    se cai numa área só, é ela; artigo fora de todas as faixas (o art. 5º nos remédios) não conta;
+ * 2. o assunto escrito no enunciado (`termos`), entre as áreas que o artigo deixou;
+ * 3. enunciado sem assunto: o das alternativas, se todas falam de um só, ou o da resposta certa curta ("Habeas data");
+ * 4. mesclada entre áreas da mesma subpasta com resto (Processo Legislativo): vai para o resto dela.
+ * Sem decisão, devolve undefined e a questão fica onde está (na área do título, "Questões Mescladas de ...").
+ */
+function classificarMisto(g: GrupoMisto, materia: string, t: TextosClassificacao) {
+  const artigos = (fontes: { leiReferencia?: string | null; comentario?: string | null }) =>
+    artigosDaQuestao({ disciplina: materia, ...fontes }, g.lei)
+      .filter((a) => a.lei === g.lei)
+      .map((a) => a.artigo);
+  // "103-A" vai para a área que lista o 103-A; sem nenhuma, para a faixa do 103 ("111-A" fica no 111 a 117).
+  const porArtigos = (lista: string[]) => {
+    const achadas = new Set<FolhaMista>();
+    for (const a of lista) {
+      const exatas = g.folhas.filter((f) => f.artigos.has(a));
+      for (const f of exatas.length ? exatas : g.folhas.filter((f) => f.artigos.has(String(Number.parseInt(a, 10))))) achadas.add(f);
+    }
+    return [...achadas];
+  };
+  const porTermos = (texto: string | undefined) => (texto ? g.folhas.filter((f) => f.termos?.test(texto) && !f.exceto?.test(texto)) : []);
+
+  let candidatas = porArtigos(artigos({ leiReferencia: t.leiReferencia, comentario: t.comentario }));
+  if (!candidatas.length) candidatas = porArtigos(artigos({ leiReferencia: t.principal }));
+  if (!candidatas.length) candidatas = porArtigos(artigos({ leiReferencia: t.correta }));
+  if (candidatas.length === 1) return candidatas[0]!.area;
+  const entre = (lista: FolhaMista[]) => (candidatas.length ? lista.filter((f) => candidatas.includes(f)) : lista);
+
+  const noEnunciado = entre(porTermos(t.principal));
+  if (noEnunciado.length === 1) return noEnunciado[0]!.area;
+  const nasAlternativas = entre([...new Set([...porTermos(t.correta), ...porTermos(t.alternativas)])]);
+  if (!noEnunciado.length && nasAlternativas.length === 1) return nasAlternativas[0]!.area;
+  // "Qual o remédio cabível?" com as alternativas "Habeas corpus", "Habeas data"...: vale a resposta certa, se é curta
+  // e fala de uma área só (alternativa longa, de "assinale a correta", é questão mesclada).
+  const naResposta = entre(porTermos(t.correta));
+  if (!noEnunciado.length && t.alternativas !== undefined && (t.correta?.length ?? 99) <= 80 && naResposta.length === 1) return naResposta[0]!.area;
+
+  const mistura = noEnunciado.length ? noEnunciado : candidatas.length ? candidatas : nasAlternativas;
+  const subpastas = new Set(mistura.map((f) => f.subpasta));
+  const [subpasta] = subpastas;
+  if (mistura.length > 1 && subpastas.size === 1 && subpasta) return g.restos.get(subpasta);
+  return undefined;
+}
+
+/**
  * Área de crime para uma questão que está (ou chega) na área do título, como "Crimes contra a Pessoa".
  * Devolve o nome da área (ex.: "Feminicídio") ou undefined quando não dá para decidir com segurança
  * (aí ela fica na área do título, que aparece como "Demais ...").
  */
 export function classificarArea(materia: string, area: string | null | undefined, t: TextosClassificacao) {
   if (!area) return undefined;
+  const grupo = GRUPOS.get(chaveNome(materia))?.find((g) => g.areas.has(chaveNome(area)));
+  if (grupo) return classificarMisto(grupo, materia, t);
   const base = BASES.get(chaveNome(materia))?.find((b) => chaveNome(b.area) === chaveNome(area));
   if (!base) return undefined;
   if (base.lei) return classificarPorLei({ ...base, lei: base.lei }, materia, t);
@@ -158,7 +256,13 @@ export function classificarArea(materia: string, area: string | null | undefined
   return undefined;
 }
 
-/** Áreas de título que têm crimes classificáveis dentro (ex.: "Crimes contra a Pessoa"). */
+/**
+ * Áreas cujas questões a reclassificação examina: as de título com crimes ou faixas de artigos dentro
+ * (ex.: "Crimes contra a Pessoa") e todas as das pastas "artigos-e-termos" (títulos da Constituição).
+ */
 export function areasBase(materia: string) {
-  return (BASES.get(chaveNome(materia)) ?? []).map((b) => b.area);
+  return [
+    ...(BASES.get(chaveNome(materia)) ?? []).map((b) => b.area),
+    ...(GRUPOS.get(chaveNome(materia)) ?? []).flatMap((g) => [...g.areas.values()]),
+  ];
 }

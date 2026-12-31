@@ -1,11 +1,13 @@
 // Divide as questões e flashcards das áreas que viraram pasta em data/ordem-areas.json: os títulos do CP
-// ("Crimes contra a Pessoa") nas áreas de cada crime ("Feminicídio") e as leis (Estatuto do Desarmamento,
-// Maria da Penha...) nas faixas de artigos do edital. Mesmo id: o histórico dos alunos não muda; só a área.
-// O que não dá para decidir com segurança fica na área do título (aparece como "Demais ...").
+// ("Crimes contra a Pessoa") nas áreas de cada crime ("Feminicídio"), as leis (Estatuto do Desarmamento,
+// Maria da Penha...) nas faixas de artigos do edital e os títulos da CF (Remédios Constitucionais, Poder
+// Judiciário...) nas subpastas, pelo artigo ou pelo assunto. Mesmo id: o histórico dos alunos não muda; só a área.
+// O que não dá para decidir com segurança fica onde está (na área do título: "Demais ..." ou "Questões Mescladas de ...").
 // A importação já faz isso sozinha para o que entrar daqui em diante (src/db/importacao.ts).
 //
 //   npx tsx scripts/publicacao/reclassificar-crimes.ts             só lista (grava data/publicacao/reclassificar-crimes.json)
 //   npx tsx scripts/publicacao/reclassificar-crimes.ts --aplicar   move e recalcula as contagens
+//   --materia "Direito Constitucional"                             só essa matéria (lista em reclassificar-direito-constitucional.json)
 //
 // Antes de aplicar: npx tsx scripts/publicacao/backup-producao.ts reclassificar-crimes
 import "../_env";
@@ -19,6 +21,11 @@ import { areasBase, classificarArea } from "../../src/lib/ordem-areas";
 import { recontar } from "../lib/recontar";
 
 const APLICAR = process.argv.includes("--aplicar");
+const iMateria = process.argv.indexOf("--materia");
+const SO_MATERIA = iMateria > 0 ? process.argv[iMateria + 1] : undefined;
+const ARQUIVO = SO_MATERIA
+  ? `data/publicacao/reclassificar-${chaveNome(SO_MATERIA).replace(/ /g, "-")}.json`
+  : "data/publicacao/reclassificar-crimes.json";
 
 const url = process.env.TURSO_DATABASE_URL ?? "";
 if (!url.startsWith("libsql://")) throw new Error("TURSO_DATABASE_URL não é um banco Turso");
@@ -27,7 +34,8 @@ const prod = createClient({ url, authToken: process.env.TURSO_AUTH_TOKEN });
 // Matérias que têm alguma área dividida em pastas.
 const disciplinas = (await prod.execute("select id, nome from disciplinas")).rows
   .map((l) => ({ id: Number(l.id), nome: String(l.nome) }))
-  .filter((d) => areasBase(d.nome).length > 0);
+  .filter((d) => areasBase(d.nome).length > 0 && (!SO_MATERIA || chaveNome(d.nome) === chaveNome(SO_MATERIA)));
+if (SO_MATERIA && !disciplinas.length) throw new Error(`Matéria "${SO_MATERIA}" sem pastas para dividir`);
 
 async function areasDoBanco(disciplinaId: number) {
   const r = await prod.execute({ sql: "select id, nome from assuntos where disciplina_id = ?", args: [disciplinaId] });
@@ -48,24 +56,28 @@ async function examinar(disciplinaId: number, materia: string, base: string, bas
   });
   for (const l of qs.rows) {
     const alts = JSON.parse(String(l.alternativas)) as { letra: string; texto: string }[];
-    const para = classificarArea(materia, base, {
+    const destino = classificarArea(materia, base, {
       principal: String(l.enunciado),
       correta: alts.find((a) => a.letra === l.gabarito)?.texto,
+      alternativas: alts.filter((a) => a.letra !== l.gabarito).map((a) => a.texto).join(" | "),
       resto: [String(l.comentario ?? ""), ...alts.filter((a) => a.letra !== l.gabarito).map((a) => a.texto)].join(" "),
       comentario: l.comentario ? String(l.comentario) : null,
       leiReferencia: l.lei_referencia ? String(l.lei_referencia) : null,
     });
+    // Nas pastas da CF a questão já pode estar na área certa (ex.: Forças Armadas): aí não move.
+    const para = destino && chaveNome(destino) !== chaveNome(base) ? destino : undefined;
     conta[para ?? "(fica)"] = (conta[para ?? "(fica)"] ?? 0) + 1;
     if (para) mudancas.push({ tabela: "questoes", disciplinaId, id: Number(l.id), de: base, para, texto: String(l.enunciado).slice(0, 160) });
   }
 
   const fs = await prod.execute({ sql: "select id, frente, verso, lei_referencia from flashcards where assunto_id = ?", args: [baseId] });
   for (const l of fs.rows) {
-    const para = classificarArea(materia, base, {
+    const destino = classificarArea(materia, base, {
       principal: String(l.frente),
       correta: String(l.verso),
       leiReferencia: l.lei_referencia ? String(l.lei_referencia) : null,
     });
+    const para = destino && chaveNome(destino) !== chaveNome(base) ? destino : undefined;
     if (para) mudancas.push({ tabela: "flashcards", disciplinaId, id: Number(l.id), de: base, para, texto: String(l.frente).slice(0, 160) });
   }
 }
@@ -81,12 +93,12 @@ for (const { id: disciplinaId, nome: materia } of disciplinas) {
 // Sem nada a mover, não sobrescreve a lista da última aplicação (ela é o registro do que mudou).
 if (mudancas.length) {
   mkdirSync("data/publicacao", { recursive: true });
-  writeFileSync("data/publicacao/reclassificar-crimes.json", JSON.stringify({ resumo, mudancas }, null, 2));
+  writeFileSync(ARQUIVO, JSON.stringify({ resumo, mudancas }, null, 2));
 }
 for (const [base, conta] of Object.entries(resumo)) {
   console.log(`\n${base}:`, Object.entries(conta).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(" | "));
 }
-console.log(`\n${mudancas.filter((m) => m.tabela === "questoes").length} questões e ${mudancas.filter((m) => m.tabela === "flashcards").length} flashcards a mover. Lista em data/publicacao/reclassificar-crimes.json`);
+console.log(`\n${mudancas.filter((m) => m.tabela === "questoes").length} questões e ${mudancas.filter((m) => m.tabela === "flashcards").length} flashcards a mover. Lista em ${ARQUIVO}`);
 
 if (!APLICAR) {
   console.log("Só leitura. Confira a lista e rode com --aplicar.");
