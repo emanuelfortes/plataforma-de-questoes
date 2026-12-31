@@ -1,5 +1,5 @@
 {
-  "_leia": "Ordem e pastas da tela de filtro, por matéria. Item: nome da área (texto), pasta { pasta, areas: [...] } (pode ter pastas dentro) ou área com classificação { area, artigos, termos?, exceto? }: a importação e scripts/publicacao/reclassificar-crimes.ts põem na área a questão que cita um desses artigos do CP ou cujo enunciado bate com 'termos' (regex). A área com o mesmo nome da pasta guarda o que não deu para classificar e aparece como 'Demais ...'. Área que não está aqui vai para o fim, em ordem alfabética. Nomes comparados sem maiúsculas, acentos e plural (chaveNome). Pasta de lei ({ pasta, lei, areas }): as áreas são faixas de artigos daquela lei (id de data/taxonomia.json), como os editais dividem; artigo com letra (24-A) entra na faixa do número. Pasta { pasta, lei, modo: \"artigos-e-termos\", resto?, areas } (títulos da Constituição, como no TEC): a área sai do artigo cobrado (\"103-A\" exato; sem área com a letra, a faixa do número) e, se ele não decide, do assunto escrito no enunciado (termos); todas as áreas da pasta se reorganizam entre si; o que mistura áreas de uma subpasta com área de resto (a de mesmo nome da subpasta) vai para ela. \"resto\" é o nome que a área de resto mostra na tela (\"Questões Mescladas de ...\").",
+  "_leia": "Ordem e pastas da tela de filtro, por matéria. Item: nome da área (texto), pasta { pasta, areas: [...] } (pode ter pastas dentro) ou área com classificação { area, artigos, termos?, exceto? }: a importação e scripts/publicacao/reclassificar-crimes.ts põem na área a questão que cita um desses artigos do CP ou cujo enunciado bate com 'termos' (regex). A área com o mesmo nome da pasta guarda o que não deu para classificar e aparece como 'Demais ...'. Área que não está aqui vai para o fim, em ordem alfabética. Nomes comparados sem maiúsculas, acentos e plural (chaveNome). Pasta de lei ({ pasta, lei, areas }): as áreas são faixas de artigos daquela lei (id de data/taxonomia.json), como os editais dividem; artigo com letra (24-A) entra na faixa do número. Pasta { pasta, lei, modo: \"artigos-e-termos\", resto?, areas } (títulos da Constituição, como no TEC): a área sai do artigo cobrado (\"103-A\" exato; sem área com a letra, a faixa do número) e, se ele não decide, do assunto escrito no enunciado (termos); todas as áreas da pasta se reorganizam entre si; o que mistura áreas de uma subpasta com área de resto (a de mesmo nome da subpasta) vai para ela. \"resto\" é o nome que a área de resto mostra na tela (\"Questões Mescladas de ...\"). Nessa pasta, artigo com prefixo é de outra lei (\"cf88:84\", \"lei-9784-1999:11-17\"), e \"lei\" é opcional; \"geral\": true marca artigo que serve a vários assuntos (as definições do art. 6º da Lei 14.133), em que o assunto do enunciado vale mais; \"termosFracos\" é assunto genérico, usado só quando nada mais decide; \"antigas\" lista áreas que deixaram de existir: aparecem na pasta até esvaziar, e o que não decide vai para a área de mesmo nome da pasta.",
   "Língua Portuguesa": [
     "Interpretação de Texto",
     "Tipologia e Gêneros Textuais",
@@ -552,44 +552,465 @@
     "Princípios da Administração Pública",
     "Modelos de Administração e Governança",
     "Organização Administrativa",
-    "Atos Administrativos",
-    "Poderes Administrativos",
-    "Licitações e Contratos Administrativos",
+    {
+      "pasta": "Atos Administrativos",
+      "resto": "Tópicos Mesclados de Ato Administrativo",
+      "modo": "artigos-e-termos",
+      "areas": [
+        {
+          "area": "Conceito de Atos Administrativos",
+          "artigos": [],
+          "termos": "conceituad|conceito de ato|atos? da administra[çc][ãa]o|fatos? administrativos?|sil[êe]ncio administrativo|atos? privados"
+        },
+        {
+          "area": "Mérito Administrativo",
+          "artigos": [],
+          "termos": "m[ée]rito"
+        },
+        {
+          "area": "Elementos, Requisitos e Pressupostos (Atos Administrativos)",
+          "artigos": [
+            "lei-9784-1999:50",
+            "lei-9784-1999:11-15"
+          ],
+          "termos": "elementos?|requisitos? (?:de validade|do ato|dos atos)|pressupostos?|motiva[çc][ãa]o|v[íi]cios? de (?:compet[êe]ncia|forma|finalidade|motivo|objeto)|sujeito competente|objeto \\(conte[úu]do\\)|desvio de finalidade|(?:compet[êe]ncia|finalidade|forma|motivo|objeto) do ato",
+          "exceto": "motivos? determinantes",
+          "geral": true
+        },
+        {
+          "area": "Atributos ou Características dos Atos Administrativos",
+          "artigos": [],
+          "termos": "atributos?|caracter[íi]sticas|presun[çc][ãa]o de (?:legitimidade|legalidade|veracidade)|imperatividade|auto-?executoriedade|tipicidade|exigibilidade|coercibilidade"
+        },
+        {
+          "area": "Atos Administrativos: Espécies, Classificação e Fases de Constituição",
+          "artigos": [],
+          "termos": "esp[ée]cies?|classifica|atos? (?:normativos?|ordinat[óo]rios?|negociais?|enunciativos?|punitivos?|simples|complexos?|compostos?|de imp[ée]rio|de gest[ãa]o|de expediente)|\\blicen[çc]a\\b|\\bautoriza[çc][ãa]o\\b|\\bpermiss[ãa]o\\b|\\badmiss[ãa]o\\b|homologa[çc][ãa]o|\\bparecer|certid[ãa]o|atestado|perfei[çc][ãa]o|\\bperfeito\\b|efic[áa]cia|\\beficaz\\b|exequ[íi]vel|exequibilidade|portarias?\\b|ordem de servi[çc]o|alvar[áa]|instru[çc][ãa]o normativa|\\bcircular"
+        },
+        {
+          "area": "Desfazimento do Ato Administrativo (Anulação, Revogação, Cassação, Caducidade e Contraposição)",
+          "artigos": [
+            "lei-9784-1999:53-54"
+          ],
+          "termos": "anula|revoga|cassa[çc][ãa]o|caducidade|contraposi[çc][ãa]o|decad[êe]ncia|autotutela|extin[çc][ãa]o do ato|ren[úu]ncia|abri[ua] m[ãa]o"
+        },
+        {
+          "area": "Convalidação e Conversão dos Atos Administrativos",
+          "artigos": [
+            "lei-9784-1999:55"
+          ],
+          "termos": "convalida|\\bconvers[ãa]o|sanat[óo]ri|ratifica[çc][ãa]o"
+        },
+        {
+          "area": "Teoria dos Motivos Determinantes",
+          "artigos": [],
+          "termos": "motivos? determinantes|motivos? (?:declarados?|alegados?|invocados?|indicados?|falsos?|inexistentes?)|comprovou-se|declarando no pr[óo]prio ato"
+        },
+        "Atos Administrativos"
+      ]
+    },
+    {
+      "pasta": "Poderes Administrativos",
+      "resto": "Tópicos Mesclados de Poderes da Administração",
+      "modo": "artigos-e-termos",
+      "areas": [
+        {
+          "area": "Poder Vinculado e Discricionário",
+          "artigos": [],
+          "termos": "vinculad|discricion|a seu crit[ée]rio|margem de escolha",
+          "exceto": "pol[íi]cia|regulamentar|hier[áa]rquic|disciplinar|abuso|excesso de poder|desvio de"
+        },
+        {
+          "area": "Poder Regulamentar",
+          "artigos": [
+            "cf88:84"
+          ],
+          "termos": "regulamentar|regulamentos?\\b|decretos? aut[ôo]nomos?|poder normativo"
+        },
+        {
+          "area": "Poder Hierárquico",
+          "artigos": [
+            "lei-9784-1999:11-17"
+          ],
+          "termos": "hier[áa]rquic|hierarquia|delega[çc][ãa]o|avoca[çc][ãa]o|subordina[çc][ãa]o"
+        },
+        {
+          "area": "Poder Disciplinar",
+          "artigos": [],
+          "termos": "disciplinar|\\bPAD\\b|falta funcional|v[íi]nculo especial|multa contratual"
+        },
+        {
+          "area": "Poder de Polícia",
+          "artigos": [],
+          "termos": "pol[íi]cia administrativa|poder de pol[íi]cia|ciclo de pol[íi]cia|atos? de pol[íi]cia|pol[íi]cia judici[áa]ria|consentimento de pol[íi]cia|san[çc][ãa]o de pol[íi]cia|condiciona e restringe|fiscaliza|autoridade sanit[áa]ria|guincho|autuad|interdi[çc]|interditar|vigil[âa]ncia sanit[áa]ria|auto de infra[çc][ãa]o|inutiliz"
+        },
+        {
+          "area": "Abuso de Poder: Excesso de Poder e Desvio de Finalidade",
+          "artigos": [],
+          "termos": "abuso de (?:poder|autoridade)|excesso de poder|desvio de (?:finalidade|poder)|[úu]nico prop[óo]sito|persegui"
+        },
+        {
+          "area": "Deveres da Administração (Agir, Eficiência, Probidade e Prestar Contas)",
+          "artigos": [],
+          "termos": "deveres?\\s+(?:de\\s+agir|de\\s+efici|de\\s+probidade|de\\s+prestar|do\\s+administrador|da\\s+administra)|poder-dever"
+        },
+        "Poderes Administrativos"
+      ]
+    },
+    {
+      "pasta": "Licitações e Contratos Administrativos",
+      "lei": "lei-14133-2021",
+      "resto": "Tópicos Mesclados de Licitações e Contratos",
+      "modo": "artigos-e-termos",
+      "areas": [
+        {
+          "pasta": "Disposições Preliminares (arts. 1º a 10)",
+          "areas": [
+            {
+              "area": "Do Âmbito de Aplicação (arts. 1º a 4º)",
+              "artigos": [
+                "1-4"
+              ],
+              "termos": "[âa]mbito de aplica[çc][ãa]o|aplica-se|n[ãa]o se aplica|empresas? estatais|microempresas?"
+            },
+            {
+              "area": "Princípios (art. 5º)",
+              "artigos": [
+                "5"
+              ],
+              "termos": "princ[íi]pios?"
+            },
+            {
+              "area": "Das Definições (art. 6º)",
+              "artigos": [
+                "6"
+              ],
+              "termos": "defini[çc](?:[ãa]o|[õo]es)|considera-se|entende-se por",
+              "geral": true
+            },
+            {
+              "area": "Dos Agentes Públicos (arts. 7º a 10)",
+              "artigos": [
+                "7-10"
+              ],
+              "termos": "agentes? de contrata[çc][ãa]o|comiss[ãa]o de contrata[çc][ãa]o|pregoeiro|segrega[çc][ãa]o de fun[çc][õo]es|gestor do contrato|fiscal do contrato"
+            }
+          ]
+        },
+        {
+          "pasta": "Licitações (arts. 11 a 88)",
+          "areas": [
+            {
+              "area": "Objetivos, Fases e Formalidades (arts. 11 a 17)",
+              "artigos": [
+                "11-17"
+              ],
+              "termos": "objetivos? do processo licitat|fases do processo licitat|sequ[êe]ncia de fases|forma eletr[ôo]nica|sigilo do or[çc]amento"
+            },
+            {
+              "area": "Instrução do Processo Licitatório (arts. 18 a 27)",
+              "artigos": [
+                "18-27"
+              ],
+              "termos": "fase preparat[óo]ria|estudo t[ée]cnico preliminar|termo de refer[êe]ncia|matriz de riscos|or[çc]amento estimado|margem de prefer[êe]ncia"
+            },
+            {
+              "area": "Modalidades de Licitação (arts. 28 a 32)",
+              "artigos": [
+                "28-32"
+              ],
+              "termos": "modalidades?|preg[ãa]o|concorr[êe]ncia|\\bconcurso\\b|leil[ãa]o|di[áa]logo competitivo"
+            },
+            {
+              "area": "Critérios de Julgamento (arts. 33 a 39)",
+              "artigos": [
+                "33-39"
+              ],
+              "termos": "crit[ée]rios? de julgamento|menor pre[çc]o|maior desconto|melhor t[ée]cnica|t[ée]cnica e pre[çc]o|maior lance|maior retorno econ[ôo]mico"
+            },
+            {
+              "area": "Disposições Setoriais: Compras, Obras e Serviços (arts. 40 a 52)",
+              "artigos": [
+                "40-52"
+              ],
+              "termos": "regimes? de execu[çc][ãa]o|empreitada|contrata[çc][ãa]o integrada|semi-?integrada|parcelamento"
+            },
+            {
+              "area": "Divulgação do Edital de Licitação (arts. 53 e 54)",
+              "artigos": [
+                "53",
+                "54"
+              ],
+              "termos": "divulga[çc][ãa]o do edital|publica[çc][ãa]o do edital|portal nacional de contrata[çc][õo]es|\\bPNCP\\b"
+            },
+            {
+              "area": "Fases da Licitação: Julgamento, Habilitação e Encerramento (arts. 55 a 71)",
+              "artigos": [
+                "55-71"
+              ],
+              "termos": "habilita[çc][ãa]o|homologa[çc][ãa]o|adjudica[çc][ãa]o|propostas? e lances|inexequ[íi]ve|encerramento da licita"
+            },
+            {
+              "area": "Contratação Direta: Inexigibilidade e Dispensa (arts. 72 a 75)",
+              "artigos": [
+                "72-75"
+              ],
+              "termos": "contrata[çc][ãa]o direta|inexig|dispens[áa]ve|dispensa de licita|licita[çc][ãa]o dispensada"
+            },
+            {
+              "area": "Das Alienações (arts. 76 e 77)",
+              "artigos": [
+                "76",
+                "77"
+              ],
+              "termos": "aliena[çc](?:[ãa]o|[õo]es)"
+            },
+            {
+              "area": "Instrumentos Auxiliares (arts. 78 a 88)",
+              "artigos": [
+                "78-88"
+              ],
+              "termos": "credenciamento|pr[ée]-qualifica|manifesta[çc][ãa]o de interesse|registro de pre[çc]os|registro cadastral|ata de registro"
+            }
+          ]
+        },
+        {
+          "pasta": "Contratos Administrativos (arts. 89 a 154)",
+          "areas": [
+            {
+              "area": "Formalização e Garantias dos Contratos (arts. 89 a 102)",
+              "artigos": [
+                "89-102"
+              ],
+              "termos": "garantias? contratu|cau[çc][ãa]o|seguro-garantia|fian[çc]a banc[áa]ria|instrumento de contrato"
+            },
+            {
+              "area": "Alocação de Riscos, Prerrogativas, Duração e Execução (arts. 103 a 123)",
+              "artigos": [
+                "103-123"
+              ],
+              "termos": "cl[áa]usulas? exorbitantes|prerrogativas|dura[çc][ãa]o dos contratos|prazo de vig[êe]ncia|subcontrata"
+            },
+            {
+              "area": "Alteração dos Contratos e dos Preços (arts. 124 a 136)",
+              "artigos": [
+                "124-136"
+              ],
+              "termos": "altera[çc][ãa]o (?:unilateral|dos contratos|contratual)|acr[ée]scimos?|supress[õo]es|reequil[íi]brio|reajust|repactua"
+            },
+            {
+              "area": "Extinção, Recebimento, Pagamentos e Nulidades (arts. 137 a 154)",
+              "artigos": [
+                "137-154"
+              ],
+              "termos": "extin[çc][ãa]o do contrato|rescis[ãa]o|nulidade do contrato|recebimento (?:provis[óo]rio|definitivo)|media[çc][ãa]o|arbitragem"
+            }
+          ]
+        },
+        {
+          "pasta": "Das Irregularidades (arts. 155 a 173)",
+          "areas": [
+            {
+              "area": "Infrações e Sanções Administrativas (arts. 155 a 163)",
+              "artigos": [
+                "155-163"
+              ],
+              "termos": "infra[çc](?:[ãa]o|[õo]es)|san[çc](?:[ãa]o|[õo]es)|advert[êe]ncia|impedimento de licitar|declara[çc][ãa]o de inidoneidade|multa"
+            },
+            {
+              "area": "Impugnações, Pedidos de Esclarecimento e Recursos (arts. 164 a 168)",
+              "artigos": [
+                "164-168"
+              ],
+              "termos": "impugna|pedidos? de esclarecimento|recursos?\\b|pedido de reconsidera"
+            },
+            {
+              "area": "Controle das Contratações (arts. 169 a 173)",
+              "artigos": [
+                "169-173"
+              ],
+              "termos": "linhas de defesa|controle das contrata"
+            }
+          ]
+        },
+        {
+          "area": "Disposições Gerais e Transitórias (arts. 174 a 194)",
+          "artigos": [
+            "174-194"
+          ]
+        },
+        "Licitações e Contratos Administrativos"
+      ]
+    },
     "Serviços Públicos e Delegação",
-    "Controle da Administração Pública",
-    "Responsabilidade Civil do Estado",
+    {
+      "pasta": "Controle da Administração Pública",
+      "resto": "Tópicos Mesclados de Controle da Administração",
+      "modo": "artigos-e-termos",
+      "areas": [
+        {
+          "area": "Controle da Administração: Conceitos, Princípios, Abrangência e Classificação",
+          "artigos": [],
+          "termos": "conceito|classifica|quanto ao momento|quanto [àa] origem|quanto ao (?:[óo]rg[ãa]o|aspecto)|controle\\s+(?:pr[ée]vio|preventivo|concomitante|posterior|corretivo|subsequente|de legalidade|de m[ée]rito)"
+        },
+        {
+          "area": "Controle Administrativo (Direito Administrativo)",
+          "artigos": [],
+          "termos": "controle administrativo|autotutela|recurso hier[áa]rquico|supervis[ãa]o ministerial|tutela administrativa|s[úu]mula 473|direito de peti[çc][ãa]o|controle interno"
+        },
+        {
+          "pasta": "Controle Legislativo ou Parlamentar",
+          "areas": [
+            {
+              "area": "Parlamentar Direto (Controle Político)",
+              "artigos": [
+                "cf88:49",
+                "cf88:50",
+                "cf88:52",
+                "cf88:58"
+              ],
+              "termos": "controle pol[íi]tico|comiss(?:[ãa]o|[õo]es) parlamentar(?:es)? de inqu[ée]rito|\\bCPIs?\\b|sustar os atos|convocar ministro|congresso nacional|senado federal|c[âa]mara dos deputados"
+            },
+            {
+              "area": "Parlamentar Indireto (Tribunais de Contas e Controle Técnico)",
+              "artigos": [
+                "cf88:70-75"
+              ],
+              "termos": "tribuna(?:l|is) de contas|\\bTCU\\b|\\bTCEs?\\b|\\bTCM\\b|fiscaliza[çc][ãa]o cont[áa]bil|controle t[ée]cnico"
+            }
+          ]
+        },
+        {
+          "area": "Controle Judicial",
+          "artigos": [
+            "cf88:5"
+          ],
+          "termos": "controle judicial|controle jurisdicional|poder judici[áa]rio|mandado de seguran[çc]a|a[çc][ãa]o popular|habeas data|a[çc][ãa]o civil p[úu]blica|inafastabilidade"
+        },
+        "Controle da Administração Pública"
+      ]
+    },
+    {
+      "pasta": "Responsabilidade Civil do Estado",
+      "resto": "Tópicos Mesclados de Responsabilidade Civil do Estado",
+      "modo": "artigos-e-termos",
+      "areas": [
+        {
+          "area": "Conceitos Iniciais e Teorias da Responsabilidade",
+          "artigos": [],
+          "termos": "teorias?|risco administrativo|risco integral|culpa an[ôo]nima|faute|culpa do servi[çc]o|irresponsabilidade|evolu[çc][ãa]o",
+          "termosFracos": "responsabilidade|indeniza|responde|danos?\\b|37, § 6"
+        },
+        {
+          "area": "Responsabilidade Objetiva das Empresas Estatais e das Prestadoras de Serviço Público",
+          "artigos": [],
+          "termos": "presta(?:doras?)?\\s+(?:de\\s+)?servi[çc]os?\\s+p[úu]blicos?|concession[áa]ri|permission[áa]ri|empresas?\\s+p[úu]blicas?|sociedades?\\s+de\\s+economia\\s+mista|n[ãa]o\\s+usu[áa]ri|explora[çc][ãa]o de atividade econ[ôo]mica"
+        },
+        {
+          "area": "Responsabilidade dos Agentes Públicos e Direito de Regresso",
+          "artigos": [],
+          "termos": "regresso|regressiva|dupla garantia|dolo do agente|diretamente contra o (?:agente|servidor)|denuncia[çc][ãa]o da lide|litiscons[óo]rcio"
+        },
+        {
+          "area": "Excludentes e Atenuantes de Responsabilidade",
+          "artigos": [],
+          "termos": "excludentes?|atenuantes?|culpa exclusiva|culpa concorrente|culpa da v[íi]tima|concorr[êe]ncia de culpas?|for[çc]a maior|caso fortuito|fato (?:exclusivo )?de terceiro|imprevis[íi]ve|extraordin[áa]ri|contram[ãa]o|pulou|vendaval|terremoto|enxurrada"
+        },
+        {
+          "area": "Responsabilidade Civil por Atos Omissivos",
+          "artigos": [],
+          "termos": "omiss|omissivos?|omitiu|dever (?:espec[íi]fico )?de agir|cust[óo]dia|detentos?|\\bpresos?\\b|sob a guarda|socioeducativ|\\binternos?\\b|recreio|\\bescola\\b"
+        },
+        {
+          "area": "Responsabilidade por Atos Legislativos e Judiciais",
+          "artigos": [],
+          "termos": "atos? legislativos?|declarada inconstitucional|leis? (?:declarada )?inconstitucional|leis? de efeitos concretos|erro judici[áa]rio|atos? judiciais|atos? jurisdicionais|preso al[ée]m do tempo"
+        },
+        {
+          "area": "Casos Especiais (Danos decorrentes de Obra Pública e Outros)",
+          "artigos": [],
+          "termos": "obras?\\s+p[úu]blicas?|recapeamento|nucleares?|barragem|ambienta|explos[ãa]o|multid[õo]es|tumultos?|cart[óo]rios?|not[áa]rios?|tabeli[ãa]es"
+        },
+        {
+          "area": "Reparação do Dano e Prescrição",
+          "artigos": [],
+          "termos": "prescri[çc][ãa]o|prescreve|prazo prescricional|imprescrit|lucros? cessantes|danos? emergentes|danos? mora(?:l|is)|extens[ãa]o dos danos|danos indeniz[áa]veis|sem trabalhar|pens[ãa]o mensal|corre[çc][ãa]o monet"
+        },
+        "Responsabilidade Civil do Estado"
+      ]
+    },
     {
       "pasta": "Improbidade Administrativa",
       "lei": "lei-8429-1992",
+      "resto": "Tópicos Mesclados de Improbidade Administrativa",
+      "antigas": [
+        "Improbidade Administrativa: arts. 1º a 4º",
+        "Improbidade Administrativa: arts. 6º a 8º",
+        "Improbidade Administrativa: arts. 9º a 12",
+        "Improbidade Administrativa: arts. 13 a 18",
+        "Improbidade Administrativa: arts. 19 a 23-C"
+      ],
+      "modo": "artigos-e-termos",
       "areas": [
         {
-          "area": "Improbidade Administrativa: arts. 1º a 4º",
+          "area": "Das Disposições Gerais (arts. 1º a 8º-A)",
           "artigos": [
-            "1-4"
-          ]
+            "1-8",
+            "8-A"
+          ],
+          "termos": "dolo|sucessor|herdeiros?|\\bressarcimento"
         },
         {
-          "area": "Improbidade Administrativa: arts. 6º a 8º",
+          "area": "Dos Atos de Improbidade (arts. 9º a 11)",
           "artigos": [
-            "6-8"
-          ]
+            "9-11"
+          ],
+          "termos": "enriquecimento il[íi]cito|preju[íi]zo ao er[áa]rio|les[ãa]o ao er[áa]rio|atentam contra os princ[íi]pios|atos? de improbidade que"
         },
         {
-          "area": "Improbidade Administrativa: arts. 9º a 12",
+          "area": "Das Penas (art. 12)",
           "artigos": [
-            "9-12"
-          ]
+            "12"
+          ],
+          "termos": "\\bpenas?\\b|san[çc](?:[ãa]o|[õo]es)\\b|suspens[ãa]o dos direitos pol[íi]ticos|multa civil|proibi[çc][ãa]o de contratar"
         },
         {
-          "area": "Improbidade Administrativa: arts. 13 a 18",
+          "area": "Da Declaração de Bens (art. 13)",
           "artigos": [
-            "13-18"
-          ]
+            "13"
+          ],
+          "termos": "declara[çc][ãa]o de (?:bens|imposto de renda)"
         },
         {
-          "area": "Improbidade Administrativa: arts. 19 a 23-C",
+          "area": "Do Procedimento Administrativo e do Processo Judicial (arts. 14 a 18)",
           "artigos": [
-            "19-23"
+            "14-18"
+          ],
+          "termos": "representa[çc][ãa]o|indisponibilidade|acordo de n[ãa]o persecu[çc][ãa]o|a[çc][ãa]o de improbidade|peti[çc][ãa]o inicial|legitimidade (?:ativa|para propor)"
+        },
+        {
+          "area": "Das Disposições Penais (arts. 19 a 22)",
+          "artigos": [
+            "19-22"
+          ],
+          "termos": "\\bcrime\\b|representa[çc][ãa]o (?:falsa|caluniosa)|perda da fun[çc][ãa]o p[úu]blica|afastamento"
+        },
+        {
+          "area": "Da Prescrição (arts. 23 a 23-C)",
+          "artigos": [
+            "23",
+            "23-A",
+            "23-B",
+            "23-C"
+          ],
+          "termos": "prescri[çc][ãa]o|prescreve|prescricional"
+        },
+        {
+          "area": "Das Disposições Finais (arts. 23-D a 25)",
+          "artigos": [
+            "23-D",
+            "24",
+            "25"
           ]
         },
         "Improbidade Administrativa"

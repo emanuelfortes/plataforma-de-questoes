@@ -45,7 +45,8 @@ function organizarAreas(materia: string, areas: AreaArvore[]): ItemArvore[] {
         const rotulo = pastaAtual.resto ?? (pastaAtual.lei ? "Outras questões da lei" : `Demais ${pastaAtual.pasta.toLowerCase()}`);
         return [{ tipo: "area", area: { ...a, nome: rotulo } }];
       }
-      const itens = montar(e.areas, e);
+      // Áreas de uma divisão antiga ficam dentro da pasta até esvaziarem (aí somem por não ter itens).
+      const itens = montar([...e.areas, ...(e.antigas ?? [])], e);
       if (itens.length === 0) return [];
       // Pasta com um item só não ajuda: mostra o item solto (a área "Demais" volta a ter o nome da pasta).
       if (itens.length === 1) {
