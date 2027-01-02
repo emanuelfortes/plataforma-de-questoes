@@ -11,10 +11,12 @@ import {
   ASSINATURA,
   BENEFICIOS_ASSINATURA,
   BENEFICIOS_ELITE,
+  BENEFICIOS_PACOTE,
   economiaPix,
   ELITE,
   formatarReais,
   LIMITE_GRATIS_DIA,
+  PACOTE_ITAITINGA,
   PIX_LIGADO,
   precoDoPlano,
   PROMOCAO,
@@ -24,6 +26,7 @@ import {
 } from "@/lib/planos";
 import { obterSessao } from "@/lib/sessao";
 import { cn, formatarNumero } from "@/lib/utils";
+import { entrarEVoltar } from "@/lib/volta";
 import { resumoVitrine } from "@/server/vitrine";
 
 export const metadata: Metadata = {
@@ -48,6 +51,7 @@ export default async function Inicio() {
         <Concursos />
         <Materias materias={materias} />
         <Preco />
+        <Pacote />
         <Perguntas />
         <ChamadaFinal />
       </main>
@@ -359,6 +363,69 @@ function Preco() {
               Quero a Tropa de Elite
             </Link>
           </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * O Pacote Itaitinga logo depois dos planos: quem vai fazer essa prova vê o pacote fechado antes de escolher a
+ * assinatura mensal. O botão cria a conta e leva direto ao pagamento do pacote.
+ */
+function Pacote() {
+  const P = PACOTE_ITAITINGA;
+  if (!P.ligado) return null;
+  const pagamento = "/assinatura/itaitinga";
+  return (
+    <section id="itaitinga" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 md:py-20">
+      <div className="visao-escura relative isolate grid items-center gap-8 overflow-hidden rounded-3xl border-2 border-marca p-6 shadow-2xl shadow-marca-suave sm:p-10 md:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] md:gap-12">
+        <Image src="/marca/vitrine/textura.webp" alt="" fill sizes="(min-width: 1152px) 1152px, 100vw" className="-z-10 object-cover" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-fundo/60" />
+        <div aria-hidden className="absolute -left-24 -top-24 -z-10 size-80 rounded-full bg-marca-suave blur-3xl" />
+        <Link href="/itaitinga" className="block">
+          <Image
+            src="/marca/vitrine/pacote-itaitinga.webp"
+            alt={`${P.nome}: Guarda Municipal e Agente de Trânsito, acesso total por ${P.dias} dias por ${formatarReais(P.valor)}`}
+            width={786}
+            height={775}
+            sizes="(min-width: 768px) 440px, 100vw"
+            className="mx-auto h-auto w-full max-w-sm rounded-2xl border border-borda shadow-2xl transition-transform duration-300 hover:-translate-y-1"
+          />
+        </Link>
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-marca px-3 py-1 text-xs font-extrabold text-sobre-marca">
+            🚨 Guarda Municipal & Agente de Trânsito
+          </span>
+          <h2 className="mt-4 text-3xl font-extrabold tracking-[-.02em] sm:text-4xl">Vai fazer a prova de Itaitinga?</h2>
+          <p className="mt-3 leading-relaxed text-texto/85">
+            O {P.nome} libera tudo da plataforma, inclusive os simulados da {ELITE.nome}, por {P.dias} dias. É um pacote
+            fechado: paga uma vez e estuda até a prova, sem mensalidade.
+          </p>
+          <div className="mt-6 flex flex-wrap items-end gap-x-4 gap-y-1">
+            <p className="text-5xl font-extrabold tracking-tight tabular-nums">{formatarReais(P.valor)}</p>
+            <p className="pb-1 text-sm font-bold leading-snug text-suave">
+              {P.dias} dias de acesso total
+              <br />
+              pagamento único, no cartão ou no Pix
+            </p>
+          </div>
+          <Lista itens={BENEFICIOS_PACOTE} />
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Link href={`/cadastrar?volta=${encodeURIComponent(pagamento)}`} className={botaoPrincipal}>
+              Quero o {P.nome}
+            </Link>
+            <Link href="/itaitinga" className={botaoContorno}>
+              Ver detalhes
+            </Link>
+          </div>
+          <p className="mt-4 text-sm text-suave">
+            Já tem conta?{" "}
+            <Link href={entrarEVoltar(pagamento)} className="font-bold text-marca-clara hover:underline">
+              Entre
+            </Link>{" "}
+            e vá direto ao pagamento.
+          </p>
         </div>
       </div>
     </section>

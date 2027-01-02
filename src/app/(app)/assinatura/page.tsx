@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { AbrirNoNavegador } from "@/components/abrir-no-navegador";
 import { BotaoAssinar, BotaoCancelar, BotaoTrocarPlano } from "@/components/assinatura/botoes";
@@ -241,6 +242,8 @@ export default async function PaginaAssinatura({
 
       {a?.status !== "authorized" && !reativar && (
         <div className="space-y-4">
+          {/* Antes dos planos mensais, para quem vai fazer a prova de Itaitinga ver o pacote fechado na hora de assinar. */}
+          {PACOTE_ITAITINGA.ligado && !(a && ehPacote(a.id) && liberado) && <ChamadaPacote />}
           {promocao && (
             <p className="rounded-2xl border border-destaque/50 bg-destaque-suave px-4 py-3 text-sm font-bold text-destaque">
               {PROMOCAO.nome}: assinando até {fimDaPromocao}, você paga o valor promocional para sempre, enquanto
@@ -287,19 +290,6 @@ export default async function PaginaAssinatura({
               rotulo={a?.status === "pending" && !ehAvulso(a.id) ? "Concluir pagamento" : `Assinar por ${formatarReais(plano === "elite" ? pixElite : pixBasico)}/mês`}
             />
           ))}
-          {PACOTE_ITAITINGA.ligado && !(a && ehPacote(a.id) && liberado) && (
-            <Link
-              href="/assinatura/itaitinga"
-              className="block rounded-2xl border border-marca/50 bg-marca-suave p-4 text-sm transition-colors hover:border-marca"
-            >
-              <span className="font-extrabold text-marca-clara">Vai fazer a prova de Itaitinga?</span>{" "}
-              <span className="text-texto/85">
-                {PACOTE_ITAITINGA.nome}: {formatarReais(PACOTE_ITAITINGA.valor)} por {PACOTE_ITAITINGA.dias} dias de acesso completo,
-                com os simulados. Pagamento único, sem renovação.
-              </span>{" "}
-              <span className="font-bold text-marca-clara">Ver o pacote</span>
-            </Link>
-          )}
           <p className="text-xs leading-relaxed text-suave">
             Pagamento seguro {processador === "Efí" ? "pela Efí" : "pelo Mercado Pago"}.{" "}
             {pix && `Cada mês do Pix vale ${DIAS_PIX} dias de acesso. `}Você tem 7 dias para desistir com reembolso.
@@ -323,6 +313,36 @@ export default async function PaginaAssinatura({
         </p>
       )}
     </div>
+  );
+}
+
+/** O Pacote Itaitinga em destaque, com a arte: leva para o pagamento do pacote (/assinatura/itaitinga). */
+function ChamadaPacote() {
+  const P = PACOTE_ITAITINGA;
+  return (
+    <Link
+      href="/assinatura/itaitinga"
+      className="group flex items-center gap-4 rounded-3xl border-2 border-marca bg-marca-suave p-4 shadow-lg shadow-marca-suave transition-transform duration-200 hover:-translate-y-0.5 sm:gap-5 sm:p-5"
+    >
+      <Image
+        src="/marca/vitrine/pacote-itaitinga.webp"
+        alt=""
+        width={786}
+        height={775}
+        sizes="128px"
+        className="size-24 shrink-0 rounded-2xl border border-borda object-cover sm:size-32"
+      />
+      <div className="min-w-0 space-y-1.5">
+        <p className="text-xs font-extrabold uppercase tracking-[.06em] text-marca-clara">Vai fazer a prova de Itaitinga?</p>
+        <p className="text-lg font-extrabold leading-tight">
+          {P.nome}: {formatarReais(P.valor)}
+        </p>
+        <p className="text-sm leading-snug text-texto/85">
+          {P.dias} dias de acesso total, com os simulados da {ELITE.nome}. Pagamento único, sem mensalidade.
+        </p>
+        <span className={cn(variantesBotao({ tamanho: "pequeno" }), "mt-1")}>Quero o pacote</span>
+      </div>
+    </Link>
   );
 }
 
