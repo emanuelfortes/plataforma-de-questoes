@@ -20,6 +20,25 @@ const PAGAMENTO = "/assinatura/itaitinga";
 export const metadata: Metadata = {
   title: { absolute: `${P.nome}: Guarda Municipal e Agente de Trânsito | ${NOME_PLATAFORMA}` },
   description: `Preparação completa para a Guarda Municipal e o Agente de Trânsito de Itaitinga: questões comentadas, simulados com cronômetro, flashcards e Vade Mecum. ${P.dias} dias de acesso total por ${formatarReais(P.valor)}, pagamento único.`,
+  // Prévia do link no WhatsApp e nas redes: a arte do pacote em 1200x630 (public/og-itaitinga.jpg). Sem isto, o link
+  // herdaria a prévia da página inicial (Plano Basic). Trocou a arte, troque o nome do arquivo: o WhatsApp guarda a
+  // prévia pelo endereço da imagem.
+  openGraph: {
+    type: "website",
+    url: "/itaitinga",
+    locale: "pt_BR",
+    siteName: NOME_PLATAFORMA,
+    title: `${P.nome}: ${P.dias} dias de acesso total por ${formatarReais(P.valor)}`,
+    description: "Guarda Municipal e Agente de Trânsito: questões comentadas, simulados com cronômetro, flashcards e Vade Mecum. Pagamento único, sem mensalidade.",
+    images: [
+      {
+        url: "/og-itaitinga.jpg",
+        width: 1200,
+        height: 630,
+        alt: `${P.nome}: Guarda Municipal e Agente de Trânsito, acesso total por ${P.dias} dias por ${formatarReais(P.valor)}`,
+      },
+    ],
+  },
 };
 
 const RECURSOS = [
