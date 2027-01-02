@@ -251,6 +251,34 @@ export async function criarAssinaturaCartao(dados: {
   return r.data;
 }
 
+/**
+ * Cobrança única no cartão, à vista (o pacote fechado): cria e paga numa chamada só. O token tem de ser gerado com
+ * reuse false. Devolve o charge_id e a situação ("approved", "unpaid" = recusada, "waiting" = em análise).
+ */
+export async function criarCobrancaCartao(dados: {
+  nomeItem: string;
+  centavos: number;
+  referencia: string;
+  urlAviso?: string;
+  token: string;
+  cliente: ClienteEfi;
+  endereco: EnderecoEfi;
+}) {
+  const r = await efi<RespostaCobrancas<{ charge_id: number; status: string; total: number }>>("cobrancas", "POST", "/v1/charge/one-step", {
+    items: [{ name: dados.nomeItem, value: dados.centavos, amount: 1 }],
+    metadata: { custom_id: dados.referencia, ...(dados.urlAviso ? { notification_url: dados.urlAviso } : {}) },
+    payment: {
+      credit_card: {
+        customer: dados.cliente,
+        installments: 1,
+        payment_token: dados.token,
+        billing_address: { ...dados.endereco, complement: dados.endereco.complement || undefined },
+      },
+    },
+  });
+  return r.data;
+}
+
 export const consultarAssinaturaEfi = async (id: string) =>
   (await efi<RespostaCobrancas<AssinaturaEfi>>("cobrancas", "GET", `/v1/subscription/${id}`)).data;
 

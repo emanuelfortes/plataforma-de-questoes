@@ -3,10 +3,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CabecalhoPagina, CardMetrica, classeCabecalhoTabela, Secao, Selo } from "@/components/admin/kit";
 import { ABAS_PAINEL, PainelAlunos } from "@/components/admin/painel-alunos";
-import { formatarReais, PREFIXO_REFERENCIA } from "@/lib/planos";
+import { formatarReais, PACOTE_ITAITINGA, PREFIXO_REFERENCIA } from "@/lib/planos";
 import { cn } from "@/lib/utils";
 import { conferirCobrancasPendentes, resumoFaturamento, type FormaPagamento } from "@/server/assinatura";
-import { FOLGA_COBRANCA_DIAS, PREFIXO_CARTAO_EFI } from "@/server/assinatura-efi";
+import { ehPacote, FOLGA_COBRANCA_DIAS, PREFIXO_CARTAO_EFI } from "@/server/assinatura-efi";
 import { painelDeAlunos, type FiltroPainel } from "@/server/painel-alunos";
 
 export const metadata: Metadata = { title: "Financeiro" };
@@ -243,7 +243,8 @@ export default async function PaginaFinanceiro({ searchParams }: { searchParams:
                         <Selo tom={s.tom}>{s.rotulo}</Selo>
                         <span className="ml-2 text-xs text-suave">
                           {p.assinaturaId.startsWith("pix:") ? "Pix" : "Cartão"}
-                          {p.assinaturaId.startsWith("pix:efi:") || p.assinaturaId.startsWith("efi:") ? " (Efí)" : " (MP)"}
+                          {/^(pix:efi:|efi:|pacote:efi:)/.test(p.assinaturaId) ? " (Efí)" : " (MP)"}
+                          {ehPacote(p.assinaturaId) && `, ${PACOTE_ITAITINGA.nome}`}
                         </span>
                       </td>
                       <td className="px-3 text-right tabular-nums sm:pr-5">{reais(p.valorCentavos)}</td>

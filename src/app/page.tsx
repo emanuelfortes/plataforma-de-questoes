@@ -3,12 +3,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BotaoTema } from "@/components/botao-tema";
-import { Logo } from "@/components/logo";
 import { variantesBotao } from "@/components/ui/button";
 import { NOME_PLATAFORMA } from "@/lib/marca";
-import { CreditoDev } from "@/components/credito-dev";
-import { NomeMarca } from "@/components/nome-marca";
+import { FaixaPacote, RodapeVitrine, TituloSecao, TopoVitrine } from "@/components/vitrine";
 import {
   ADICIONAL_ELITE,
   ASSINATURA,
@@ -42,7 +39,8 @@ export default async function Inicio() {
 
   return (
     <div className="min-h-dvh bg-fundo text-texto">
-      <Topo />
+      <FaixaPacote />
+      <TopoVitrine />
       <main>
         <Hero questoes={questoes} flashcards={flashcards} materias={materias.length} />
         <Recursos />
@@ -53,7 +51,7 @@ export default async function Inicio() {
         <Perguntas />
         <ChamadaFinal />
       </main>
-      <Rodape />
+      <RodapeVitrine />
     </div>
   );
 }
@@ -61,27 +59,6 @@ export default async function Inicio() {
 const botaoPrincipal = cn(variantesBotao({ tamanho: "grande" }), "w-full sm:w-auto");
 const botaoContorno = cn(variantesBotao({ variante: "contorno", tamanho: "grande" }), "w-full sm:w-auto");
 
-function Topo() {
-  return (
-    <header className="sticky top-0 z-30 border-b border-borda bg-fundo/90 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5 font-extrabold">
-          <Logo tamanho={34} />
-          <NomeMarca className="hidden sm:flex" />
-        </Link>
-        <nav className="flex items-center gap-2">
-          <BotaoTema />
-          <Link href="/entrar" className={variantesBotao({ variante: "fantasma", tamanho: "pequeno" })}>
-            Entrar
-          </Link>
-          <Link href="/cadastrar" className={variantesBotao({ tamanho: "pequeno" })}>
-            Começar grátis
-          </Link>
-        </nav>
-      </div>
-    </header>
-  );
-}
 
 function Hero({ questoes, flashcards, materias }: { questoes: number; flashcards: number; materias: number }) {
   return (
@@ -194,7 +171,7 @@ function Recursos() {
   return (
     <section className="border-y border-borda bg-superficie/40">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
-        <Titulo selo="O que tem dentro" titulo="Tudo o que você precisa para treinar, num lugar só" />
+        <TituloSecao selo="O que tem dentro" titulo="Tudo o que você precisa para treinar, num lugar só" />
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {RECURSOS.map(({ Icone, titulo, texto }, i) => (
             <div
@@ -286,7 +263,7 @@ const CONCURSOS = [
 function Concursos() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
-      <Titulo selo="Para quem é" titulo="Montado em cima dos editais" texto="Os assuntos e o peso de cada um seguem os editais verticalizados. A banca de cada questão define o formato: quatro alternativas na IDECAN, cinco na Vunesp." />
+      <TituloSecao selo="Para quem é" titulo="Montado em cima dos editais" texto="Os assuntos e o peso de cada um seguem os editais verticalizados. A banca de cada questão define o formato: quatro alternativas na IDECAN, cinco na Vunesp." />
       <div className="mt-10 grid gap-4 md:grid-cols-3">
         {CONCURSOS.map((c) => (
           <div
@@ -349,7 +326,7 @@ function Preco() {
   return (
     <section id="preco" className="scroll-mt-20 border-y border-borda bg-superficie/40">
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
-        <Titulo selo="Plano" titulo="Comece grátis. Assine quando quiser ir além." />
+        <TituloSecao selo="Plano" titulo="Comece grátis. Assine quando quiser ir além." />
         <div className="mx-auto mt-10 grid max-w-5xl gap-4 md:grid-cols-3">
           <div className="flex flex-col rounded-3xl border border-borda bg-superficie p-6 transition-colors hover:border-borda-forte sm:p-8">
             <p className="font-extrabold">Grátis</p>
@@ -465,7 +442,7 @@ const PERGUNTAS = [
 function Perguntas() {
   return (
     <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6 md:py-20">
-      <Titulo selo="Dúvidas" titulo="Perguntas frequentes" />
+      <TituloSecao selo="Dúvidas" titulo="Perguntas frequentes" />
       <div className="mt-8 divide-y divide-borda rounded-2xl border border-borda bg-superficie">
         {PERGUNTAS.map((q) => (
           <details key={q.p} className="group px-5 py-4">
@@ -499,39 +476,7 @@ function ChamadaFinal() {
   );
 }
 
-function Rodape() {
-  return (
-    <footer className="border-t border-borda">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-suave sm:flex-row sm:px-6">
-        <p>
-          © {new Date().getFullYear()} {NOME_PLATAFORMA}
-        </p>
-        <nav className="flex gap-4">
-          <Link href="/termos" className="hover:text-texto">
-            Termos de uso
-          </Link>
-          <Link href="/privacidade" className="hover:text-texto">
-            Privacidade
-          </Link>
-          <Link href="/entrar" className="hover:text-texto">
-            Entrar
-          </Link>
-        </nav>
-      </div>
-      <CreditoDev className="pb-8" />
-    </footer>
-  );
-}
 
-function Titulo({ selo, titulo, texto }: { selo: string; titulo: string; texto?: string }) {
-  return (
-    <div className="mx-auto max-w-2xl text-center">
-      <p className="text-xs font-extrabold uppercase tracking-[.12em] text-marca-clara">{selo}</p>
-      <h2 className="mt-2 text-3xl font-extrabold tracking-[-.02em] sm:text-4xl">{titulo}</h2>
-      {texto && <p className="mt-3 text-suave">{texto}</p>}
-    </div>
-  );
-}
 
 /** Os pacotes do Pix com desconto (2 e 3 meses), embaixo do preço mensal do plano. O cartão segue como o preço principal. */
 function PacotesPix({ plano, valor }: { plano: "basico" | "elite"; valor: number }) {

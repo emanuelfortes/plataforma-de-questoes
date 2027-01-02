@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { db } from "@/db";
 import { assinaturas, monitores, pagamentos, pixLiberado, respostas, user } from "@/db/schema";
 import { DESLOCAMENTO_SQLITE, inicioDoDiaLocal } from "@/lib/datas";
-import { DIAS_PIX, economiaPix, formatarReais, PIX_LIGADO, PLANOS, precoDoPlano, PREFIXO_PIX, PROMOCAO, PREFIXO_REFERENCIA, totalPix, valorAoTrocar, valorEhElite, type MesesPix, type Plano } from "@/lib/planos";
+import { DIAS_PIX, economiaPix, formatarReais, PACOTE_ITAITINGA, PIX_LIGADO, PLANOS, precoDoPlano, PREFIXO_PIX, PROMOCAO, PREFIXO_REFERENCIA, totalPix, valorAoTrocar, valorEhElite, type MesesPix, type Plano } from "@/lib/planos";
 import { ehAdmin } from "@/lib/admin";
 import { emailRenovarPix, enviarEmail } from "./email";
 import { efiPixAtivo } from "./efi";
@@ -14,13 +14,18 @@ import {
   cancelarAssinaturaCartaoEfi,
   dadosDoPixEfi,
   ehCartaoEfi,
+  ehPacoteCartao,
   ehPixEfi,
   gerarPixEfi,
+  gerarPixPacoteEfi,
   mudarValorCartaoEfi,
   PREFIXO_CARTAO_EFI,
+  PREFIXO_PACOTE_CARTAO,
   PREFIXO_PIX_EFI,
   sincronizarAssinaturaCartaoEfi,
+  sincronizarPacoteCartaoEfi,
   sincronizarPixEfi,
+  TXID_PACOTE,
 } from "./assinatura-efi";
 
 // Pagamentos novos saem pela Efí quando ela está configurada (ver src/server/assinatura-efi.ts e docs/EFI.md);
@@ -62,7 +67,7 @@ export async function condicoesDaMensal(usuarioId: string, plano: Plano, cupom?:
   const atual = await assinaturaDoUsuario(usuarioId);
   const mesmoPlano = !!atual && valorEhElite(atual.valorCentavos) === (plano === "elite");
   const reativacao = podeReativar(atual) && mesmoPlano;
-  const vemDoPix = !!atual && ehPix(atual.id) && atual.status === "approved";
+  const vemDoPix = !!atual && ehAvulso(atual.id) && atual.status === "approved";
   // Reativar: mesmo plano e mesmo preço; nada é cobrado agora, a 1ª cobrança cai quando o mês pago acaba.
   const comAcesso =
     (plano === "basico" || reativacao || (vemDoPix && mesmoPlano)) && atual?.acessoAte && atual.acessoAte.getTime() > Date.now() + 60 * 60 * 1000;
@@ -84,7 +89,7 @@ async function cobrancaMensal(usuarioId: string, plano: Plano) {
 
 /** Cancelou a assinatura no cartão, mas o mês pago ainda não acabou: pode reativar sem pagar de novo agora. */
 export function podeReativar(a: Awaited<ReturnType<typeof assinaturaDoUsuario>>) {
-  return !!a && !ehPix(a.id) && a.status === "cancelled" && !!a.acessoAte && a.acessoAte.getTime() > Date.now() + 60 * 60 * 1000;
+  return !!a && !ehAvulso(a.id) && a.status === "cancelled" && !!a.acessoAte && a.acessoAte.getTime() > Date.now() + 60 * 60 * 1000;
 }
 
 /** Cria a assinatura no Mercado Pago e devolve o link do checkout. */
@@ -268,6 +273,11 @@ export async function sincronizarTodas() {
         if (a.status !== "approved" || a.criadaEm.getTime() > Date.now() - 40 * DIA) await sincronizarPixPorId(a.id);
         continue;
       }
+      if (ehPacoteCartao(a.id)) {
+        // Pacote no cartão à vista: confere por 40 dias (análise, estorno, contestação).
+        if (a.criadaEm.getTime() > Date.now() - 40 * DIA) await sincronizarPacoteCartaoEfi(a.id.slice(PREFIXO_PACOTE_CARTAO.length));
+        continue;
+      }
       if (ehCartaoEfi(a.id)) {
         await sincronizarAssinaturaCartaoEfi(a.id.slice(PREFIXO_CARTAO_EFI.length));
         continue;
@@ -309,6 +319,8 @@ const CARENCIA_PRECO = 7 * DIA;
 const VALIDADE_QR = 60 * 60 * 1000;
 
 export const ehPix = (id: string) => id.startsWith("pix:");
+/** Pagamento único, que não renova nem "cancela" (só termina): o Pix e o pacote fechado no cartão à vista. */
+export const ehAvulso = (id: string) => ehPix(id) || ehPacoteCartao(id);
 const referenciaPix = (usuarioId: string) => `${PREFIXO_PIX}:${usuarioId}`;
 const usuarioDoPix = (ref: string | undefined) => (ref?.startsWith(`${PREFIXO_PIX}:`) ? ref.slice(PREFIXO_PIX.length + 1) : null);
 
@@ -483,6 +495,32 @@ export async function gerarPix(usuario: { id: string; email: string }, plano: Pl
   return dadosDoPix(p);
 }
 
+/**
+ * Gera o Pix do pacote fechado (ou devolve o que o aluno gerou há pouco, ainda sem pagar). Só pela Efí: os dias do
+ * pacote vão no txid (diasDoTxid).
+ */
+export async function gerarPixPacote(usuario: { id: string }) {
+  if (!efiPixAtivo()) throw new Error("Pacote fechado sem o Pix da Efí configurado.");
+  const [pendente] = await db
+    .select({ id: assinaturas.id })
+    .from(assinaturas)
+    .where(
+      and(
+        eq(assinaturas.usuarioId, usuario.id),
+        like(assinaturas.id, `${PREFIXO_PIX_EFI}${TXID_PACOTE}%`),
+        eq(assinaturas.status, "pending"),
+        gt(assinaturas.criadaEm, new Date(Date.now() - VALIDADE_QR + 10 * 60 * 1000)),
+      ),
+    )
+    .orderBy(desc(assinaturas.criadaEm))
+    .limit(1);
+  if (pendente) {
+    const dados = await dadosDoPixEfi(pendente.id);
+    if (dados && Math.round(dados.valor * 100) === Math.round(PACOTE_ITAITINGA.valor * 100)) return dados;
+  }
+  return gerarPixPacoteEfi(usuario.id, await precoDoPix(usuario.id, "elite"));
+}
+
 /** Pix ainda aguardando pagamento do aluno (confere ao abrir a tela de assinatura). */
 export async function atualizarPixPendentes(usuarioId: string) {
   const lista = await db
@@ -491,6 +529,15 @@ export async function atualizarPixPendentes(usuarioId: string) {
     .where(and(eq(assinaturas.usuarioId, usuarioId), like(assinaturas.id, "pix:%"), eq(assinaturas.status, "pending")))
     .limit(5);
   for (const a of lista) await sincronizarPixPorId(a.id).catch((erro) => console.error("[pix] conferência:", erro));
+  // Pacote no cartão em análise (o aviso da Efí pode não ter chegado).
+  const cartoes = await db
+    .select({ id: assinaturas.id })
+    .from(assinaturas)
+    .where(and(eq(assinaturas.usuarioId, usuarioId), like(assinaturas.id, `${PREFIXO_PACOTE_CARTAO}%`), eq(assinaturas.status, "pending")))
+    .limit(3);
+  for (const a of cartoes) {
+    await sincronizarPacoteCartaoEfi(a.id.slice(PREFIXO_PACOTE_CARTAO.length)).catch((erro) => console.error("[pacote] conferência:", erro));
+  }
 }
 
 /** E-mail 2 a 3 dias antes do fim do acesso pago no Pix (o cron roda 1x por dia, então sai um só). */
@@ -500,7 +547,15 @@ async function avisarFimDoPix() {
     .select({ usuarioId: assinaturas.usuarioId, acessoAte: assinaturas.acessoAte, valorCentavos: assinaturas.valorCentavos, nome: user.name, email: user.email })
     .from(assinaturas)
     .innerJoin(user, eq(user.id, assinaturas.usuarioId))
-    .where(and(like(assinaturas.id, "pix:%"), eq(assinaturas.status, "approved"), between(assinaturas.acessoAte, new Date(agora + 2 * DIA), new Date(agora + 3 * DIA))));
+    .where(
+      and(
+        like(assinaturas.id, "pix:%"),
+        // O pacote fechado acaba perto da prova e não tem "próximo Pix": fica fora do aviso de renovar.
+        sql`${assinaturas.id} not like ${`${PREFIXO_PIX_EFI}${TXID_PACOTE}%`}`,
+        eq(assinaturas.status, "approved"),
+        between(assinaturas.acessoAte, new Date(agora + 2 * DIA), new Date(agora + 3 * DIA)),
+      ),
+    );
   let enviados = 0;
   for (const c of lista) {
     const atual = await assinaturaDoUsuario(c.usuarioId);
@@ -517,6 +572,8 @@ async function avisarFimDoPix() {
 }
 
 export async function cancelarAssinatura(id: string) {
+  // Pagamento único não tem renovação para cancelar.
+  if (ehAvulso(id)) return;
   if (ehCartaoEfi(id)) return cancelarAssinaturaCartaoEfi(id);
   await new PreApproval(cliente()).update({ id, body: { status: "cancelled" } });
   await sincronizarAssinatura(id);
@@ -636,18 +693,25 @@ export async function resumoFaturamento(forma?: FormaPagamento) {
         n: count(),
         // Pacote do Pix de 2 ou 3 meses: o que o aluno pagou dividido pelos meses (a assinatura guarda o preço do mês
         // sem o desconto). O número de meses é o dígito depois de "pix:efi:m" (mesesDoTxid).
+        // Pacote fechado (Pix ou cartão): o que pagou, proporcional a 30 dias dos dias do pacote.
+        // Nas subconsultas, a linha de fora vai escrita à mão ("assinaturas.id"): no SELECT o Drizzle gera só "id", sem
+        // a tabela, e dentro de "from pagamentos p" isso seria o id do pagamento (o valor pago nunca era achado).
         mrr: sql<number>`coalesce(sum(case when ${assinaturas.id} like 'pix:efi:m2%' or ${assinaturas.id} like 'pix:efi:m3%'
-          then coalesce((select max(p.valor_centavos) from pagamentos p where p.assinatura_id = ${assinaturas.id} and p.status = 'approved')
+          then coalesce((select max(p.valor_centavos) from pagamentos p where p.assinatura_id = assinaturas.id and p.status = 'approved')
             / cast(substr(${assinaturas.id}, 10, 1) as integer), ${assinaturas.valorCentavos})
+          when ${assinaturas.id} like ${`${PREFIXO_PIX_EFI}${TXID_PACOTE}%`} or ${assinaturas.id} like ${`${PREFIXO_PACOTE_CARTAO}%`}
+          then coalesce((select max(p.valor_centavos) from pagamentos p where p.assinatura_id = assinaturas.id and p.status = 'approved')
+            * ${sql.raw(String(DIAS_PIX))} / ${sql.raw(String(PACOTE_ITAITINGA.dias))}, ${assinaturas.valorCentavos})
           else ${assinaturas.valorCentavos} end), 0)`,
       })
       .from(assinaturas)
       .where(
         or(
           eq(assinaturas.status, "authorized"),
-          // Pix pago e ainda valendo: conta só o de acesso mais longo de cada aluno (renovou antes de acabar).
-          sql`${assinaturas.id} like 'pix:%' and ${assinaturas.status} = 'approved' and ${assinaturas.acessoAte} > unixepoch()
-            and not exists (select 1 from assinaturas b where b.usuario_id = ${assinaturas.usuarioId} and b.id like 'pix:%'
+          // Pagamento único (Pix ou pacote no cartão) pago e ainda valendo: conta só o de acesso mais longo de cada aluno.
+          sql`(${assinaturas.id} like 'pix:%' or ${assinaturas.id} like 'pacote:%') and ${assinaturas.status} = 'approved'
+            and ${assinaturas.acessoAte} > unixepoch()
+            and not exists (select 1 from assinaturas b where b.usuario_id = ${assinaturas.usuarioId} and (b.id like 'pix:%' or b.id like 'pacote:%')
               and b.status = 'approved' and b.acesso_ate > ${assinaturas.acessoAte})`,
         ),
       ),
@@ -676,11 +740,11 @@ export async function resumoFaturamento(forma?: FormaPagamento) {
       .where(forma ? sql`${formaDaAssinatura} = ${forma}` : undefined)
       .orderBy(desc(pagamentos.cobradoEm))
       .limit(50),
-    // Só assinaturas no cartão: um Pix expirado sem pagar não é cancelamento.
+    // Só assinaturas no cartão: um Pix expirado sem pagar não é cancelamento (nem o pacote, que não renova).
     db
       .select({ status: assinaturas.status, n: count() })
       .from(assinaturas)
-      .where(sql`${assinaturas.id} not like 'pix:%'`)
+      .where(sql`${assinaturas.id} not like 'pix:%' and ${assinaturas.id} not like 'pacote:%'`)
       .groupBy(assinaturas.status),
     // Recebido (aprovado) por forma de pagamento: no mês atual (fuso de Brasília) e desde o início.
     db.all<{ forma: FormaPagamento; mes: number; quantidadeMes: number; total: number; quantidade: number }>(sql`
@@ -692,9 +756,11 @@ export async function resumoFaturamento(forma?: FormaPagamento) {
              SUM(${pagamentos.valorCentavos}) AS total, COUNT(*) AS quantidade
       FROM ${pagamentos} WHERE ${pagamentos.status} = 'approved'
       GROUP BY forma`),
-    // Assinantes com acesso pago agora: cartão (mensal ativa) e Pix (pago e ainda valendo).
+    // Assinantes com acesso pago agora: cartão (mensal ativa ou pacote à vista valendo) e Pix (pago e ainda valendo).
     db.all<{ cartao: number; pix: number }>(sql`
-      SELECT (SELECT COUNT(*) FROM ${assinaturas} WHERE ${assinaturas.status} = 'authorized') AS cartao,
+      SELECT (SELECT COUNT(*) FROM ${assinaturas} WHERE ${assinaturas.status} = 'authorized')
+             + (SELECT COUNT(DISTINCT ${assinaturas.usuarioId}) FROM ${assinaturas}
+                 WHERE ${assinaturas.id} LIKE 'pacote:%' AND ${assinaturas.status} = 'approved' AND ${assinaturas.acessoAte} > unixepoch()) AS cartao,
              (SELECT COUNT(DISTINCT ${assinaturas.usuarioId}) FROM ${assinaturas}
                WHERE ${assinaturas.id} LIKE 'pix:%' AND ${assinaturas.status} = 'approved' AND ${assinaturas.acessoAte} > unixepoch()) AS pix`),
   ]);
@@ -720,8 +786,8 @@ export async function resumoFaturamento(forma?: FormaPagamento) {
 export async function cancelarAssinaturasDoUsuario(usuarioId: string) {
   const lista = await db.select().from(assinaturas).where(eq(assinaturas.usuarioId, usuarioId));
   for (const a of lista) {
-    // Pix não renova sozinho: não há o que cancelar.
-    if (ehPix(a.id)) continue;
+    // Pix e pacote não renovam sozinhos: não há o que cancelar.
+    if (ehAvulso(a.id)) continue;
     if (a.status === "authorized" || a.status === "pending" || a.status === "paused") await cancelarAssinatura(a.id);
   }
 }

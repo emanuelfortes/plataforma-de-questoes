@@ -1,11 +1,11 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { AbrirNoNavegador } from "@/components/abrir-no-navegador";
 import { BotaoAssinar, BotaoCancelar, BotaoTrocarPlano } from "@/components/assinatura/botoes";
 import { FormularioCartao } from "@/components/assinatura/formulario-cartao";
 import { FormularioCartaoEfi } from "@/components/assinatura/formulario-cartao-efi";
+import { OpcaoPagamento } from "@/components/assinatura/opcao-pagamento";
 import { PagamentoPix } from "@/components/assinatura/pagamento-pix";
 import { variantesBotao } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,6 +20,7 @@ import {
   ELITE,
   formatarReais,
   LIMITE_GRATIS_DIA,
+  PACOTE_ITAITINGA,
   PLANOS,
   PROMOCAO,
   promocaoAberta,
@@ -33,6 +34,7 @@ import {
   assinaturaDoUsuario,
   atualizarPixPendentes,
   cobrancaAtiva,
+  ehAvulso,
   ehMonitor,
   ehPix,
   eliteLiberado,
@@ -44,6 +46,7 @@ import {
   sincronizarAssinatura,
   situacaoDoAluno,
 } from "@/server/assinatura";
+import { ehPacote, ehPacoteCartao } from "@/server/assinatura-efi";
 import { ambienteEfi, efiCartaoAtivo, efiPixAtivo } from "@/server/efi";
 
 /** Cartão pela Efí: identificador de conta (público) e ambiente, para o formulário. */
@@ -168,7 +171,19 @@ export default async function PaginaAssinatura({
         </Card>
       )}
 
-      {a && ehPix(a.id) && liberado && (
+      {a && ehPacote(a.id) && liberado && (
+        <Card className="space-y-2 border-acerto/40 bg-acerto-suave p-6">
+          <p className="font-extrabold text-acerto">
+            {PACOTE_ITAITINGA.nome} ativo ({ehPacoteCartao(a.id) ? "cartão" : "Pix"})
+          </p>
+          <p className="text-sm text-texto/85">
+            Acesso completo, com os simulados da {ELITE.nome}, até <strong>{dataCurta(a.acessoAte)}</strong>. É um pagamento
+            único: não renova e não cobra nada depois. Se quiser continuar depois dessa data, é só assinar aqui embaixo.
+          </p>
+        </Card>
+      )}
+
+      {a && ehPix(a.id) && !ehPacote(a.id) && liberado && (
         <Card className="space-y-2 border-acerto/40 bg-acerto-suave p-6">
           <p className="font-extrabold text-acerto">{elite ? ELITE.nome : ASSINATURA.nome} ativo (Pix)</p>
           <p className="text-sm text-texto/85">
@@ -180,7 +195,7 @@ export default async function PaginaAssinatura({
         </Card>
       )}
 
-      {a && !ehPix(a.id) && a.status !== "authorized" && liberado && (
+      {a && !ehAvulso(a.id) && a.status !== "authorized" && liberado && (
         <Card className="space-y-4 p-6">
           <div className="space-y-2">
             <p className="font-extrabold">Assinatura cancelada</p>
@@ -262,16 +277,29 @@ export default async function PaginaAssinatura({
               plano={plano}
               valor={plano === "elite" ? pixElite : pixBasico}
               valorPix={plano === "elite" ? pixElite : pixBasico}
-              renovando={!!a && ehPix(a.id) && liberado}
+              renovando={!!a && ehAvulso(a.id) && liberado}
               chavePublica={chavePublica}
               cartaoEfi={cartaoEfi}
               cupom={cupom}
               pausaCartao={pausaCartao}
               pix={pix}
               email={usuario.email}
-              rotulo={a?.status === "pending" && !ehPix(a.id) ? "Concluir pagamento" : `Assinar por ${formatarReais(plano === "elite" ? pixElite : pixBasico)}/mês`}
+              rotulo={a?.status === "pending" && !ehAvulso(a.id) ? "Concluir pagamento" : `Assinar por ${formatarReais(plano === "elite" ? pixElite : pixBasico)}/mês`}
             />
           ))}
+          {PACOTE_ITAITINGA.ligado && !(a && ehPacote(a.id) && liberado) && (
+            <Link
+              href="/assinatura/itaitinga"
+              className="block rounded-2xl border border-marca/50 bg-marca-suave p-4 text-sm transition-colors hover:border-marca"
+            >
+              <span className="font-extrabold text-marca-clara">Vai fazer a prova de Itaitinga?</span>{" "}
+              <span className="text-texto/85">
+                {PACOTE_ITAITINGA.nome}: {formatarReais(PACOTE_ITAITINGA.valor)} por {PACOTE_ITAITINGA.dias} dias de acesso completo,
+                com os simulados. Pagamento único, sem renovação.
+              </span>{" "}
+              <span className="font-bold text-marca-clara">Ver o pacote</span>
+            </Link>
+          )}
           <p className="text-xs leading-relaxed text-suave">
             Pagamento seguro {processador === "Efí" ? "pela Efí" : "pelo Mercado Pago"}.{" "}
             {pix && `Cada mês do Pix vale ${DIAS_PIX} dias de acesso. `}Você tem 7 dias para desistir com reembolso.
@@ -429,43 +457,5 @@ function CartaoPlano({
         )}
       </div>
     </Card>
-  );
-}
-
-/** Uma forma de pagar dentro do plano: o que o aluno precisa saber dela e, embaixo, o pagamento. */
-function OpcaoPagamento({
-  icone,
-  titulo,
-  selo,
-  itens,
-  children,
-}: {
-  icone: string;
-  titulo: string;
-  selo?: string;
-  itens: string[];
-  children: ReactNode;
-}) {
-  return (
-    <div className="space-y-3 rounded-2xl border border-borda bg-camada/50 p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="font-extrabold">
-          <span aria-hidden>{icone} </span>
-          {titulo}
-        </p>
-        {selo && (
-          <span className="rounded-full bg-marca-suave px-2.5 py-0.5 text-[11px] font-extrabold text-marca-clara">{selo}</span>
-        )}
-      </div>
-      <ul className="space-y-1.5 text-sm text-texto/85">
-        {itens.map((t) => (
-          <li key={t} className="flex items-start gap-2">
-            <Check className="mt-0.5 size-4 shrink-0 text-acerto" aria-hidden />
-            {t}
-          </li>
-        ))}
-      </ul>
-      {children}
-    </div>
   );
 }

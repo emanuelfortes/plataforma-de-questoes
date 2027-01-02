@@ -33,6 +33,7 @@ Pastas que ficam só neste computador (fora do git; o OneDrive pode sincronizar)
 | Questões | filtro por matéria, área, status e Opções (nível, tipo, resolução); pastas por crime no Penal; tesourinha; questão errada volta 4 questões depois; comentário em partes (explicação, alternativa por alternativa, letra da lei, pegadinha) |
 | Plano grátis | 5 questões diferentes por dia. Flashcards, desempenho e Vade Mecum com cadeado |
 | Assinatura | Basic R$ 29,90 por mês (Black Friday até 30/11: R$ 24,90 para sempre) e Tropa de Elite + R$ 9,90 com os simulados, no Mercado Pago: novas assinaturas só no Pix (cartão oculto desde 06/11, `CARTAO_LIGADO`), conferência diária (cron) |
+| Pacote Itaitinga | desde 02/01/2027: /itaitinga (página de vendas, com faixa e link na página inicial) e /assinatura/itaitinga (pagamento). R$ 49,90 uma vez, 80 dias de tudo com a Tropa de Elite, no cartão à vista (cobrança única da Efí) ou no Pix; não renova. Desligar: `PACOTE_ITAITINGA.ligado` |
 | Ranking | Fuzil de Questões e Bom de Mira, patentes, pódio, sequência de acertos; chute (menos de 8 s) não pontua |
 | Vade Mecum | 41 leis em leitura guiada, selos de atualização, aviso do STF, "N questões cobram este artigo" |
 | Área do dono | visão geral, financeiro, pessoas, questões (prompt e importação), revisão (IA e reportes), Vade Mecum (explicações) |
@@ -112,6 +113,8 @@ recusado (`motivoDaRecusa` em `src/server/assinatura.ts`).
 
 - E-mail: `GMAIL_USUARIO` e `GMAIL_SENHA_APP` na Vercel (sem isso, recuperar senha e confirmar e-mail não chegam).
 - Mercado Pago: credenciais da aplicação e o webhook configurados na Vercel.
+- Pacote Itaitinga: a primeira compra de verdade no cartão à vista (a cobrança única usa a mesma API Cobranças da Efí que a
+  assinatura, mas ainda não foi testada com um cartão real) e no Pix; conferir a ficha do aluno e o Financeiro depois.
 
 ## 4. Como o dono trabalha (para o Claude Code)
 

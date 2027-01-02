@@ -4,9 +4,9 @@ import { Check, Copy, QrCode } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { DIAS_PIX, economiaPix, formatarReais, MESES_PIX, rotuloMeses, totalPix, type MesesPix, type Plano } from "@/lib/planos";
+import { DIAS_PIX, economiaPix, formatarReais, MESES_PIX, PACOTE_ITAITINGA, rotuloMeses, totalPix, type MesesPix, type Plano } from "@/lib/planos";
 import { cn } from "@/lib/utils";
-import { conferirPix, pagarComPix } from "@/server/acoes-assinatura";
+import { comprarPacotePix, conferirPix, pagarComPix } from "@/server/acoes-assinatura";
 import type { DadosPix } from "@/server/assinatura";
 
 // Pix em pacotes de 1, 2 ou 3 meses: o aluno escolhe, gera o QR code (e o copia e cola) e a tela fica perguntando
@@ -21,6 +21,7 @@ export function PagamentoPix({
   rotulo,
   cupom,
   pacotes = true,
+  pacote = false,
 }: {
   plano: Plano;
   /** Preço do mês. */
@@ -29,8 +30,11 @@ export function PagamentoPix({
   cupom?: string;
   /** Oferece 2 e 3 meses (só com o Pix pela Efí). */
   pacotes?: boolean;
+  /** Pacote fechado (PACOTE_ITAITINGA): valor e dias do pacote, sem escolher meses. */
+  pacote?: boolean;
 }) {
   const router = useRouter();
+  const escolherMeses = pacotes && !pacote;
   const [meses, setMeses] = useState<MesesPix>(1);
   const [pix, setPix] = useState<DadosPix | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -62,7 +66,7 @@ export function PagamentoPix({
   function gerar() {
     setErro(null);
     iniciar(async () => {
-      const r = await pagarComPix({ plano, cupom, meses });
+      const r = pacote ? await comprarPacotePix() : await pagarComPix({ plano, cupom, meses });
       if (r.ok) setPix(r.pix);
       else setErro(r.erro);
     });
@@ -92,7 +96,7 @@ export function PagamentoPix({
     const economia = economiaPix(plano, valor, meses);
     return (
       <div className="space-y-3">
-        {pacotes && (
+        {escolherMeses && (
           <div role="radiogroup" aria-label="Quantos meses pagar no Pix" className="grid grid-cols-3 gap-2">
             {MESES_PIX.map((m) => (
               <button
@@ -122,11 +126,13 @@ export function PagamentoPix({
           <QrCode className="size-4" aria-hidden />
           {gerando
             ? "Gerando o Pix..."
-            : pacotes
-              ? `Pagar ${formatarReais(total)} com Pix`
-              : (rotulo ?? `Pagar com Pix: ${formatarReais(valor)} por ${DIAS_PIX} dias`)}
+            : pacote
+              ? `Pagar ${formatarReais(PACOTE_ITAITINGA.valor)} com Pix`
+              : pacotes
+                ? `Pagar ${formatarReais(total)} com Pix`
+                : (rotulo ?? `Pagar com Pix: ${formatarReais(valor)} por ${DIAS_PIX} dias`)}
         </Button>
-        {pacotes && (
+        {escolherMeses && (
           <p className="text-xs text-suave">
             {rotuloMeses(meses)} de acesso ({meses * DIAS_PIX} dias), sem renovação automática.
             {economia > 0 && <strong className="text-acerto"> Você economiza {formatarReais(economia)}.</strong>}
@@ -147,7 +153,7 @@ export function PagamentoPix({
           <p className="text-lg font-extrabold">{formatarReais(pix.valor)}</p>
           <p className="text-texto/85">
             Abra o app do seu banco, escolha <strong>Pix</strong> e leia o QR code, ou use o <strong>Pix copia e cola</strong>.
-            Vale {rotuloMeses(meses)} de acesso ({meses * DIAS_PIX} dias).
+            {pacote ? `Vale ${PACOTE_ITAITINGA.dias} dias de acesso.` : `Vale ${rotuloMeses(meses)} de acesso (${meses * DIAS_PIX} dias).`}
           </p>
           <p className="flex items-center gap-2 font-bold text-destaque">
             <span className="size-2 animate-pulse rounded-full bg-destaque" aria-hidden /> Aguardando o pagamento...

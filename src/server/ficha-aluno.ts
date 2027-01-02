@@ -4,9 +4,19 @@ import { db } from "@/db";
 import { assinaturas, monitores, pagamentos, placar, rankingMensal, respostas, revisoesFlashcard, session, simuladoTentativas, user } from "@/db/schema";
 import { ehAdmin } from "@/lib/admin";
 import { DESLOCAMENTO_SQLITE, nomeDoMes } from "@/lib/datas";
-import { ASSINATURA, ELITE, formatarReais, LIMITE_GRATIS_DIA, rotuloMeses, valorEhElite } from "@/lib/planos";
-import { ehPix } from "./assinatura";
-import { ehCartaoEfi, ehPixEfi, FOLGA_COBRANCA_DIAS, mesesDoTxid, PREFIXO_CARTAO_EFI, PREFIXO_PIX_EFI } from "./assinatura-efi";
+import { ASSINATURA, ELITE, formatarReais, LIMITE_GRATIS_DIA, PACOTE_ITAITINGA, rotuloMeses, valorEhElite } from "@/lib/planos";
+import { ehAvulso, ehPix } from "./assinatura";
+import {
+  ehCartaoEfi,
+  ehPacote,
+  ehPacoteCartao,
+  ehPixEfi,
+  FOLGA_COBRANCA_DIAS,
+  mesesDoTxid,
+  PREFIXO_CARTAO_EFI,
+  PREFIXO_PACOTE_CARTAO,
+  PREFIXO_PIX_EFI,
+} from "./assinatura-efi";
 import { eventosDoUsuario } from "./eventos-assinatura";
 
 // Ficha do aluno na área do dono (/admin/pessoas/[id]): a situação explicada em português, a linha do tempo com
@@ -47,16 +57,23 @@ export type ItemLinha = {
 
 const mesesDoPix = (assinaturaId: string) => (ehPixEfi(assinaturaId) ? mesesDoTxid(assinaturaId.slice(PREFIXO_PIX_EFI.length)) : 1);
 
+/** O pagamento único em poucas palavras: "Pix de 3 meses" ou "Pacote Itaitinga (Pix)". */
+const descricaoAvulso = (assinaturaId: string) =>
+  ehPacote(assinaturaId)
+    ? `${PACOTE_ITAITINGA.nome} (${ehPacoteCartao(assinaturaId) ? "cartão à vista" : "Pix"})`
+    : `Pix de ${rotuloMeses(mesesDoPix(assinaturaId))}`;
+
 /** Onde está a assinatura, para procurar no painel da Efí ou do Mercado Pago. */
 export function referenciaExterna(assinaturaId: string) {
   if (ehPixEfi(assinaturaId)) return `Pix na Efí (txid ${assinaturaId.slice(PREFIXO_PIX_EFI.length)})`;
   if (ehPix(assinaturaId)) return `Pix no Mercado Pago (pagamento ${assinaturaId.slice(4)})`;
+  if (ehPacoteCartao(assinaturaId)) return `Cartão à vista na Efí (cobrança ${assinaturaId.slice(PREFIXO_PACOTE_CARTAO.length)})`;
   if (ehCartaoEfi(assinaturaId)) return `Cartão na Efí (assinatura ${assinaturaId.slice(PREFIXO_CARTAO_EFI.length)})`;
   return `Cartão no Mercado Pago (assinatura ${assinaturaId})`;
 }
 
 export function formaDePagamento(assinaturaId: string) {
-  if (ehPix(assinaturaId)) return `Pix de ${rotuloMeses(mesesDoPix(assinaturaId))}`;
+  if (ehAvulso(assinaturaId)) return descricaoAvulso(assinaturaId);
   return "Cartão";
 }
 
@@ -64,7 +81,7 @@ function textoOrigem(origem: string, assinaturaId: string | null) {
   if (origem === "aluno") return "feito pelo aluno na plataforma";
   if (origem === "dono") return "feito pelo dono no painel";
   if (origem === "aviso") {
-    const mp = !!assinaturaId && !ehCartaoEfi(assinaturaId) && !ehPixEfi(assinaturaId);
+    const mp = !!assinaturaId && !ehCartaoEfi(assinaturaId) && !ehPixEfi(assinaturaId) && !ehPacoteCartao(assinaturaId);
     return `aviso ${mp ? "do Mercado Pago" : "da Efí"}, na hora`;
   }
   if (origem === "conferencia") return "visto na conferência diária (pode ter acontecido até 24 horas antes)";
@@ -162,14 +179,16 @@ function montarLinhaDoTempo(criadoEm: Date, lista: Assinatura[], cobrancas: Paga
 
   for (const a of lista) {
     const dela = cobrancas.filter((p) => p.assinaturaId === a.id);
-    if (ehPix(a.id)) {
-      // O Pix pago aparece pelo pagamento; aqui só o que foi gerado e não pago.
+    if (ehAvulso(a.id)) {
+      // O pagamento único pago (ou recusado) aparece pelo pagamento; aqui só o que foi gerado e não pago.
       if (!dela.length) {
         const aguardando = a.status === "pending" && a.criadaEm.getTime() > agora - 60 * 60 * 1000;
         itens.push({
           em: a.criadaEm,
           tom: "neutro",
-          titulo: `Gerou um Pix de ${rotuloMeses(mesesDoPix(a.id))} ${aguardando ? "(aguardando o pagamento)" : "e não pagou"}`,
+          titulo: ehPacoteCartao(a.id)
+            ? `Tentou pagar o ${PACOTE_ITAITINGA.nome} no cartão ${a.status === "pending" ? "(em análise)" : "e não foi aprovado"}`
+            : `Gerou ${ehPacote(a.id) ? `o Pix do ${PACOTE_ITAITINGA.nome}` : `um Pix de ${rotuloMeses(mesesDoPix(a.id))}`} ${aguardando ? "(aguardando o pagamento)" : "e não pagou"}`,
           detalhe: nomePlano(a.valorCentavos),
         });
       }
@@ -204,13 +223,13 @@ function montarLinhaDoTempo(criadoEm: Date, lista: Assinatura[], cobrancas: Paga
   for (const p of cobrancas) {
     const a = porId.get(p.assinaturaId);
     const aprovacao = p.status === "approved" ? aprovacoes.get(p.id) : undefined;
-    const pix = ehPix(p.assinaturaId);
-    // No Pix o pagamento é o pacote inteiro; o plano sai do preço do mês, que fica na assinatura.
-    const plano = nomePlano(pix ? (a?.valorCentavos ?? p.valorCentavos) : p.valorCentavos);
+    const avulso = ehAvulso(p.assinaturaId);
+    // No pagamento único (Pix ou pacote) o pagamento é o pacote inteiro; o plano sai do preço do mês, na assinatura.
+    const plano = nomePlano(avulso ? (a?.valorCentavos ?? p.valorCentavos) : p.valorCentavos);
     const valor = reais(p.valorCentavos);
     const pagouAlguma = cobrancas.some((c) => c.assinaturaId === p.assinaturaId && c.status === "approved");
     // Primeira cobrança do cartão marcada para o fim dos dias grátis.
-    const agendada = !pix && p.status === "pending" && !pagouAlguma && a?.acessoAte && a.acessoAte.getTime() > agora ? proximaCobranca(a) : null;
+    const agendada = !avulso && p.status === "pending" && !pagouAlguma && a?.acessoAte && a.acessoAte.getTime() > agora ? proximaCobranca(a) : null;
     const titulo =
       agendada
         ? `Primeira cobrança de ${valor} agendada para ${dataCurta(agendada)}`
@@ -221,8 +240,8 @@ function montarLinhaDoTempo(criadoEm: Date, lista: Assinatura[], cobrancas: Paga
             : p.status === "charged_back"
               ? `Pagou ${valor} (contestado no banco depois)`
               : `Cobrança de ${valor} ${ROTULO_COBRANCA[p.status] ?? p.status}${p.status === "rejected" ? " pelo banco" : ""}`;
-    const detalhe = pix
-      ? `${plano}, Pix de ${rotuloMeses(mesesDoPix(p.assinaturaId))}${p.status === "approved" && a?.acessoAte ? `: acesso até ${dataCurta(a.acessoAte)}` : ""}`
+    const detalhe = avulso
+      ? `${plano}, ${descricaoAvulso(p.assinaturaId)}${p.status === "approved" && a?.acessoAte ? `: acesso até ${dataCurta(a.acessoAte)}` : ""}`
       : `${plano}, cartão${p.status === "approved" ? `: cobre de ${dataCurta(p.cobradoEm)} a ${dataCurta(umMesDepois(p.cobradoEm))}` : ""}`;
     itens.push({
       em: aprovacao?.criadoEm ?? p.cobradoEm,
@@ -327,9 +346,9 @@ function explicarSituacao(vale: Assinatura | null, cobrancas: Pagamento[], event
 
   const plano = nomePlano(vale.valorCentavos);
   const comAcesso = !!vale.acessoAte && vale.acessoAte.getTime() > agora;
-  const pix = ehPix(vale.id);
+  const avulso = ehAvulso(vale.id);
 
-  if (vale.status === "authorized" && !pix) {
+  if (vale.status === "authorized" && !avulso) {
     const proxima = proximaCobranca(vale);
     const pagouEsta = pagas.some((p) => p.assinaturaId === vale.id);
     return {
@@ -353,7 +372,19 @@ function explicarSituacao(vale: Assinatura | null, cobrancas: Pagamento[], event
       frases: [`A última cobrança do cartão foi recusada pelo banco. O acesso vai até ${dataCurta(vale.acessoAte!)}; se não pagar até lá, volta ao plano grátis.`, ...totais],
     };
   }
-  if (pix && vale.status === "approved" && comAcesso) {
+  if (avulso && vale.status === "approved" && comAcesso && ehPacote(vale.id)) {
+    const pagamento = pagas.filter((p) => p.assinaturaId === vale.id).at(-1);
+    return {
+      titulo: `${descricaoAvulso(vale.id)}`,
+      tom: "acerto" as Tom,
+      frases: [
+        `Comprou o ${PACOTE_ITAITINGA.nome}${pagamento ? ` em ${dataHora(pagamento.cobradoEm)}` : ""}: ${PACOTE_ITAITINGA.dias} dias de acesso completo (${plano}).`,
+        `Acesso até ${dataCurta(vale.acessoAte!)}. Pagamento único: não renova e não cobra de novo.`,
+        ...totais,
+      ],
+    };
+  }
+  if (avulso && vale.status === "approved" && comAcesso) {
     const pagamento = pagas.filter((p) => p.assinaturaId === vale.id).at(-1);
     return {
       titulo: `Assinante ${plano} no Pix`,

@@ -8,24 +8,27 @@ import { z } from "zod";
 import { db } from "@/db";
 import { assinaturas } from "@/db/schema";
 import { exigirUsuario } from "@/lib/sessao";
-import { CARTAO_LIGADO, PIX_LIGADO, type Plano } from "@/lib/planos";
+import { CARTAO_LIGADO, PACOTE_ITAITINGA, PIX_LIGADO, type Plano } from "@/lib/planos";
 import {
   assinarComCartao,
   assinaturaDoUsuario,
   cancelarAssinatura,
   COOKIE_PAUSA_CARTAO,
   criarCheckout,
+  ehAvulso,
   ehPix,
   gerarPix,
+  gerarPixPacote,
   motivoDaRecusa,
   mudarPlano,
   PAUSA_CARTAO_MINUTOS,
   pausaDoCartao,
   pixPermitido,
+  precoDoPix,
   sincronizarPixPorId,
   type DadosPix,
 } from "./assinatura";
-import { assinarComCartaoEfi, CartaoRecusadoEfi } from "./assinatura-efi";
+import { assinarComCartaoEfi, CartaoRecusadoEfi, comprarPacoteCartaoEfi } from "./assinatura-efi";
 import { efiCartaoAtivo, efiPixAtivo, ErroEfi, textoDoErroEfi } from "./efi";
 import { comOrigem } from "./eventos-assinatura";
 import { cepValido, cpfValido, soDigitos, telefoneValido, UFS } from "@/lib/documentos";
@@ -133,10 +136,10 @@ export async function assinarCartao(entrada: unknown): Promise<ResultadoCartao> 
 
 const texto = (max: number) => z.string().trim().min(1).max(max);
 
-const cartaoEfiSchema = z.object({
+/** Titular e endereço que a Efí exige no cartão (assinatura e pacote). */
+const titularEfiSchema = z.object({
   /** payment_token gerado no navegador pelo payment-token-efi (o número do cartão nunca chega aqui). */
   token: z.string().min(8).max(500),
-  plano: planoSchema,
   nome: texto(100).refine((n) => n.split(/\s+/).length >= 2, "Nome e sobrenome"),
   cpf: z.string().refine(cpfValido, "CPF inválido").transform(soDigitos),
   nascimento: z.iso.date(),
@@ -150,19 +153,45 @@ const cartaoEfiSchema = z.object({
   complemento: z.string().trim().max(55).optional(),
   /** O script de antifraude da Efí foi bloqueado no navegador (só para o log). */
   antifraudeBloqueado: z.boolean().optional(),
+});
+
+const cartaoEfiSchema = titularEfiSchema.extend({
+  plano: planoSchema,
   /** Cupom da Black Friday (conferido de novo no servidor, em precoDoPix). */
   cupom: z.string().trim().max(40).optional(),
 });
 
-/** Mensagem da Efí para o aluno (em português simples). */
-function motivoRecusaEfi(erro: unknown) {
+/** Primeiro problema do formulário, em português (as mensagens do Zod em inglês viram uma genérica). */
+function erroDoFormulario(erro: z.ZodError) {
+  const primeiro = erro.issues[0];
+  return primeiro?.message && !primeiro.message.startsWith("Invalid") ? primeiro.message : "Confira os dados do formulário.";
+}
+
+/** Cliente e endereço no formato da Efí. */
+function titularEfi(d: z.infer<typeof titularEfiSchema>, email: string) {
+  return {
+    token: d.token,
+    cliente: { name: d.nome, cpf: d.cpf, email, phone_number: d.celular, birth: d.nascimento },
+    endereco: { street: d.rua, number: d.numero, neighborhood: d.bairro, zipcode: d.cep, city: d.cidade, state: d.uf, complement: d.complemento },
+  };
+}
+
+/** Linha do log de uma recusa ou falha do cartão na Efí. */
+async function logFalhaEfi(rotulo: string, erro: unknown, antifraudeBloqueado?: boolean) {
+  const motivo =
+    erro instanceof ErroEfi ? textoDoErroEfi(erro) : erro instanceof CartaoRecusadoEfi ? `cobrança recusada: ${erro.motivo ?? "sem motivo"}` : "erro";
+  console.error(`[efi] ${rotulo} recusado ou falha (${motivo}; antifraude ${antifraudeBloqueado ? "BLOQUEADO" : "ok"}; ${await aparelho()}):`, erro);
+}
+
+/** Mensagem da Efí para o aluno (em português simples). `ouPix`: o fim das recusas que sugere o Pix. */
+function motivoRecusaEfi(erro: unknown, ouPix = OU_PIX) {
   if (erro instanceof CartaoRecusadoEfi && erro.antifraude) {
     // "AF - Transação não autorizada": análise de segurança da Efí, não o banco. Costuma vir de várias tentativas
     // seguidas com o mesmo cartão ou do navegador bloqueando a verificação do aparelho (Safari).
-    return `O pagamento não passou na análise de segurança da Efí (não foi o seu banco). Evite tentar várias vezes seguidas com o mesmo cartão: tente mais tarde, de preferência pelo Chrome${OU_PIX}.`;
+    return `O pagamento não passou na análise de segurança da Efí (não foi o seu banco). Evite tentar várias vezes seguidas com o mesmo cartão: tente mais tarde, de preferência pelo Chrome${ouPix}.`;
   }
   if (erro instanceof CartaoRecusadoEfi) {
-    return `O banco recusou o pagamento. Confira os dados do cartão, veja se ele tem limite e se compras online estão liberadas no app do banco${OU_PIX}.`;
+    return `O banco recusou o pagamento. Confira os dados do cartão, veja se ele tem limite e se compras online estão liberadas no app do banco${ouPix}.`;
   }
   const t = textoDoErroEfi(erro).toLowerCase();
   if (t.includes("birth") || t.includes("nascimento")) return "Confira a data de nascimento.";
@@ -170,7 +199,7 @@ function motivoRecusaEfi(erro: unknown) {
   if (t.includes("phone")) return "Confira o celular com DDD.";
   if (t.includes("zipcode") || t.includes("cep") || t.includes("billing_address")) return "Confira o endereço de cobrança.";
   if (t.includes("payment_token") || t.includes("token")) return "Os dados do cartão expiraram. Confira e tente de novo.";
-  return `Não foi possível concluir o pagamento. Confira os dados${OU_PIX || " e tente de novo"}.`;
+  return `Não foi possível concluir o pagamento. Confira os dados${ouPix || " e tente de novo"}.`;
 }
 
 /**
@@ -193,39 +222,63 @@ export async function assinarCartaoEfi(entrada: unknown): Promise<ResultadoCarta
   const usuario = await exigirUsuario();
   if (!CARTAO_LIGADO || !efiCartaoAtivo()) return { ok: false, erro: CARTAO_INDISPONIVEL };
   const dados = cartaoEfiSchema.safeParse(entrada);
-  if (!dados.success) {
-    const primeiro = dados.error.issues[0];
-    return { ok: false, erro: primeiro?.message && !primeiro.message.startsWith("Invalid") ? primeiro.message : "Confira os dados do formulário." };
-  }
+  if (!dados.success) return { ok: false, erro: erroDoFormulario(dados.error) };
   if (await mensalAtiva(usuario.id)) return { ok: false, erro: "Sua assinatura já está ativa." };
   const d = dados.data;
   try {
-    const status = await assinarComCartaoEfi(
-      usuario.id,
-      {
-        token: d.token,
-        cliente: { name: d.nome, cpf: d.cpf, email: usuario.email, phone_number: d.celular, birth: d.nascimento },
-        endereco: { street: d.rua, number: d.numero, neighborhood: d.bairro, zipcode: d.cep, city: d.cidade, state: d.uf, complement: d.complemento },
-      },
-      d.plano,
-      d.cupom,
-    );
+    const status = await assinarComCartaoEfi(usuario.id, titularEfi(d, usuario.email), d.plano, d.cupom);
     revalidatePath("/assinatura");
     return { ok: true, ativa: status === "authorized" };
   } catch (erro) {
-    console.error(
-      `[efi] cartão recusado ou falha (${erro instanceof ErroEfi ? textoDoErroEfi(erro) : erro instanceof CartaoRecusadoEfi ? `1ª cobrança recusada: ${erro.motivo ?? "sem motivo"}` : "erro"}; antifraude ${d.antifraudeBloqueado ? "BLOQUEADO" : "ok"}; ${await aparelho()}):`,
-      erro,
-    );
+    await logFalhaEfi("cartão", erro, d.antifraudeBloqueado);
     revalidatePath("/assinatura");
     return { ok: false, erro: motivoRecusaEfi(erro) };
+  }
+}
+
+// ---------- Pacote fechado (PACOTE_ITAITINGA) ----------
+
+const PACOTE_ENCERRADO = `As vendas do ${PACOTE_ITAITINGA.nome} foram encerradas.`;
+const JA_ASSINA = "Você já tem assinatura ativa no cartão, com acesso liberado. Veja em Assinatura.";
+
+/** Pacote no cartão à vista pela Efí: cobrança única, sem renovar. */
+export async function comprarPacoteCartao(entrada: unknown): Promise<ResultadoCartao> {
+  const usuario = await exigirUsuario();
+  if (!PACOTE_ITAITINGA.ligado) return { ok: false, erro: PACOTE_ENCERRADO };
+  if (!CARTAO_LIGADO || !efiCartaoAtivo()) return { ok: false, erro: "O cartão está indisponível no momento. Pague com Pix, que libera na hora." };
+  const dados = titularEfiSchema.safeParse(entrada);
+  if (!dados.success) return { ok: false, erro: erroDoFormulario(dados.error) };
+  if (await mensalAtiva(usuario.id)) return { ok: false, erro: JA_ASSINA };
+  const d = dados.data;
+  try {
+    const status = await comprarPacoteCartaoEfi(usuario.id, titularEfi(d, usuario.email), await precoDoPix(usuario.id, "elite"));
+    revalidatePath("/assinatura");
+    return { ok: true, ativa: status === "approved" };
+  } catch (erro) {
+    await logFalhaEfi("pacote no cartão", erro, d.antifraudeBloqueado);
+    return { ok: false, erro: motivoRecusaEfi(erro, ", ou pague com Pix, que libera na hora") };
+  }
+}
+
+/** Pix do pacote: o valor é o do pacote, decidido aqui. */
+export async function comprarPacotePix(): Promise<ResultadoPix> {
+  const usuario = await exigirUsuario();
+  if (!PACOTE_ITAITINGA.ligado) return { ok: false, erro: PACOTE_ENCERRADO };
+  if (!efiPixAtivo()) return { ok: false, erro: "O Pix está indisponível no momento. Pague no cartão." };
+  if (await mensalAtiva(usuario.id)) return { ok: false, erro: JA_ASSINA };
+  try {
+    return { ok: true, pix: await gerarPixPacote(usuario) };
+  } catch (erro) {
+    console.error("[pacote] falha ao gerar o Pix:", erro);
+    return { ok: false, erro: "Não foi possível gerar o Pix agora. Tente de novo em alguns minutos." };
   }
 }
 
 export async function cancelar():Promise<{ ok: boolean; erro?: string }> {
   const usuario = await exigirUsuario();
   const a = await assinaturaDoUsuario(usuario.id);
-  if (!a || a.status === "cancelled") return { ok: false, erro: "Você não tem assinatura ativa." };
+  // Pix e pacote não renovam: não há o que cancelar.
+  if (!a || a.status === "cancelled" || ehAvulso(a.id)) return { ok: false, erro: "Você não tem assinatura ativa." };
   try {
     // "aluno": a linha do tempo mostra que foi ele quem cancelou, com a hora.
     await comOrigem("aluno", () => cancelarAssinatura(a.id));

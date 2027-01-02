@@ -9,9 +9,10 @@ import {
   SairDosOutrosAparelhos,
 } from "@/components/conta/secoes-conta";
 import { Card, CardTitulo } from "@/components/ui/card";
-import { formatarReais } from "@/lib/planos";
+import { formatarReais, PACOTE_ITAITINGA } from "@/lib/planos";
 import { exigirUsuario } from "@/lib/sessao";
 import { acessoLiberado, assinaturaDoUsuario, cobrancaAtiva, ehMonitor } from "@/server/assinatura";
+import { ehPacote } from "@/server/assinatura-efi";
 
 export const metadata: Metadata = { title: "Minha conta" };
 
@@ -63,6 +64,8 @@ export default async function PaginaConta({
               ? "Você é monitor: acesso completo, sem custo."
               : assinatura?.status === "authorized"
               ? `Ativa: ${formatarReais(assinatura.valorCentavos / 100)} por mês.`
+              : acessoLiberado(assinatura) && assinatura && ehPacote(assinatura.id)
+                ? `${PACOTE_ITAITINGA.nome}: acesso até ${assinatura.acessoAte?.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}.`
               : acessoLiberado(assinatura) && assinatura?.id.startsWith("pix:")
                 ? `Pago com Pix: acesso até ${assinatura.acessoAte?.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}.`
                 : acessoLiberado(assinatura)

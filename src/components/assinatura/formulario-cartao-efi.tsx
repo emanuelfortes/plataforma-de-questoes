@@ -7,9 +7,9 @@ import { navegadorDeApp } from "@/components/abrir-no-navegador";
 import { classeCampo } from "@/components/campo-senha";
 import { Button } from "@/components/ui/button";
 import { cepValido, cpfValido, soDigitos, telefoneValido, UFS } from "@/lib/documentos";
-import { PIX_LIGADO, type Plano } from "@/lib/planos";
+import { formatarReais, PACOTE_ITAITINGA, PIX_LIGADO, type Plano } from "@/lib/planos";
 import { cn } from "@/lib/utils";
-import { assinarCartaoEfi, registrarFalhaCartao } from "@/server/acoes-assinatura";
+import { assinarCartaoEfi, comprarPacoteCartao, registrarFalhaCartao } from "@/server/acoes-assinatura";
 
 // Cartão de crédito pela Efí: os dados do cartão viram um payment_token aqui no navegador (biblioteca oficial
 // payment-token-efi, que também coleta a impressão do aparelho para o antifraude). O número do cartão nunca vai
@@ -71,6 +71,7 @@ export function FormularioCartaoEfi({
   rotulo,
   plano = "basico",
   cupom,
+  pacote = false,
 }: {
   /** Identificador de conta da Efí (público). */
   conta: string;
@@ -79,6 +80,8 @@ export function FormularioCartaoEfi({
   plano?: Plano;
   /** Cupom já conferido na página (o servidor confere de novo ao cobrar). */
   cupom?: string;
+  /** Pacote fechado (PACOTE_ITAITINGA): cobrança única à vista, sem assinatura. */
+  pacote?: boolean;
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
@@ -141,7 +144,7 @@ export function FormularioCartaoEfi({
           expirationYear: `20${ano}`,
           holderName: c.titular.trim(),
           holderDocument: soDigitos(c.cpf),
-          reuse: true, // assinatura: a Efí cobra o mesmo cartão todo mês
+          reuse: !pacote, // assinatura: a Efí cobra o mesmo cartão todo mês; pacote: uma cobrança só
         })
         .getPaymentToken();
       if (!("payment_token" in r)) {
@@ -149,10 +152,8 @@ export function FormularioCartaoEfi({
         await registrarFalhaCartao({ etapa: "token", bloqueado, detalhe: String(r.error_description ?? r.error ?? "") }).catch(() => null);
         return setErro(mensagemFalhaToken(bloqueado, r.error_description));
       }
-      const resposta = await assinarCartaoEfi({
+      const titular = {
         token: r.payment_token,
-        plano,
-        cupom,
         nome: c.nome,
         cpf: c.cpf,
         nascimento: c.nascimento,
@@ -165,7 +166,8 @@ export function FormularioCartaoEfi({
         uf: c.uf,
         complemento: c.complemento || undefined,
         antifraudeBloqueado: bloqueado,
-      });
+      };
+      const resposta = pacote ? await comprarPacoteCartao(titular) : await assinarCartaoEfi({ ...titular, plano, cupom });
       if (!resposta.ok) return setErro(resposta.erro);
       setSucesso(resposta.ativa ? "ativa" : "aguardando");
       router.refresh();
@@ -182,7 +184,13 @@ export function FormularioCartaoEfi({
   if (sucesso) {
     return (
       <p className="rounded-xl border border-acerto/40 bg-acerto-suave p-4 text-sm font-bold text-acerto">
-        {sucesso === "ativa" ? "Pagamento aprovado. Sua assinatura está ativa!" : "Recebemos o seu cartão. A confirmação costuma levar poucos minutos."}
+        {sucesso === "ativa"
+          ? pacote
+            ? "Pagamento aprovado. Seu acesso está liberado!"
+            : "Pagamento aprovado. Sua assinatura está ativa!"
+          : pacote
+            ? "O pagamento está em análise. A confirmação costuma levar poucos minutos."
+            : "Recebemos o seu cartão. A confirmação costuma levar poucos minutos."}
       </p>
     );
   }
@@ -246,7 +254,7 @@ export function FormularioCartaoEfi({
       {erro && <p className="font-bold text-erro">{erro}</p>}
       <Button type="submit" tamanho="grande" className="w-full shadow-lg shadow-marca/30" disabled={enviando}>
         <Lock className="size-4" aria-hidden />
-        {enviando ? "Processando o pagamento..." : "Assinar"}
+        {enviando ? "Processando o pagamento..." : pacote ? `Pagar ${formatarReais(PACOTE_ITAITINGA.valor)}` : "Assinar"}
       </Button>
       <p className="text-xs text-suave">Pagamento processado pela Efí. Os dados do cartão são criptografados no seu aparelho e não ficam com a gente.</p>
     </form>

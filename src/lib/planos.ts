@@ -64,6 +64,31 @@ export const rotuloMeses = (meses: number) => `${meses} ${meses === 1 ? "mês" :
 export type Plano = "basico" | "elite";
 export const PLANOS = { basico: ASSINATURA, elite: ELITE } as const;
 
+/**
+ * Pacote fechado de um concurso: pagamento único (cartão à vista ou Pix), tudo liberado com a Tropa de Elite por
+ * `dias` dias contados do pagamento, sem renovação. Página de vendas em /itaitinga e pagamento em
+ * /assinatura/itaitinga. Desligado (ligado: false), as duas saem do ar e o servidor recusa vender; quem já comprou
+ * segue até o fim. O `codigo` vai no txid do Pix ("pit..."); no cartão, a cobrança é "pacote:efi:<charge_id>".
+ */
+export const PACOTE_ITAITINGA = {
+  codigo: "it",
+  nome: "Pacote Itaitinga",
+  concurso: "Guarda Municipal e Agente de Trânsito de Itaitinga",
+  valor: 49.9,
+  dias: 80,
+  descricao: "Riccardo Nóbrega QProva - Pacote Itaitinga (80 dias)",
+  ligado: true,
+} as const;
+
+/** O que o pacote inclui (página de vendas e de pagamento). */
+export const BENEFICIOS_PACOTE = [
+  "Questões ilimitadas com gabarito comentado",
+  "Simulados completos com cronômetro e ranking",
+  "Flashcards inteligentes",
+  "Vade Mecum em leitura guiada",
+  "Desempenho dia a dia, por matéria",
+];
+
 /** Concursos que têm simulado no Elite. */
 export const CONCURSOS_SIMULADO = ["GM Fortaleza", "GM Itaitinga", "CFO PMCE"] as const;
 

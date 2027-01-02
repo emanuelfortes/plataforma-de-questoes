@@ -23,6 +23,13 @@ Ids nas tabelas (sem coluna nova no banco):
   guarda o preço do mês sem o desconto do pacote (desde 29/12/2026 os de 2 e 3 meses têm desconto, `totalPix`);
   `pagamentos.valor_centavos`, o total da cobrança (`cob.valor.original`). O MRR do painel divide esse total pelos meses. Só pela Efí.
 - Cartão da Efí: `assinaturas.id = "efi:<subscription_id>"` e `pagamentos.id = "efi:<charge_id>"`.
+- Pacote fechado (`PACOTE_ITAITINGA` em `src/lib/planos.ts`, desde 02/01/2027): pagamento único que vale N dias, sem renovar.
+  No Pix, o txid começa com `p` + o código do pacote (`pit` + 32, 35 no total) e os dias saem de `diasDoTxid`. No cartão, é
+  uma cobrança única à vista (`POST /v1/charge/one-step`, token com `reuse: false`): `assinaturas.id = "pacote:efi:<charge_id>"`
+  e `pagamentos.id = "efi:<charge_id>"`. O aviso das cobranças serve para as duas (cobrança sem assinatura = pacote; só
+  conta se a linha for nossa). Nos dois, `assinaturas.valor_centavos` guarda o preço do mês da Tropa de Elite de quem comprou
+  (o plano sai dele) e o pagamento guarda o valor do pacote. O acesso começa no pagamento, ou no fim de outro pagamento
+  único que ainda valia. Fica fora do e-mail de renovar o Pix. O MRR conta o valor proporcional a 30 dias.
 - Os status são gravados no vocabulário que o app já usava (`authorized`, `cancelled`, `paused`, `approved`, `rejected`...).
 
 Segurança, como no Mercado Pago: o aviso nunca é usado como verdade. Só pegamos o txid (Pix) ou o token (cobranças) e

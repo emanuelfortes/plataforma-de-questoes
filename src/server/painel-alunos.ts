@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { assinaturas, eventosAssinatura, monitores, pagamentos, user } from "@/db/schema";
 import { ehAdmin } from "@/lib/admin";
 import { soDigitos } from "@/lib/documentos";
-import { ehPix } from "./assinatura";
+import { ehAvulso } from "./assinatura";
 import { assinaturaQueVale, formaDePagamento, nomePlano, proximaCobranca, situacaoAluno, type SituacaoAluno } from "./ficha-aluno";
 
 // Painel do Financeiro: todos os alunos numa tabela só, cada um com a situação da assinatura, quanto pagou, o último
@@ -20,7 +20,7 @@ export type LinhaPainel = {
   telefone: string | null;
   criadoEm: Date;
   situacao: SituacaoAluno;
-  /** Basic ou Tropa de Elite e a forma (cartão, Pix de N meses) da assinatura que vale. */
+  /** Basic ou Tropa de Elite e a forma (cartão, Pix de N meses, pacote) da assinatura que vale. */
   plano: string | null;
   forma: string | null;
   pagoCentavos: number;
@@ -55,16 +55,16 @@ function montarLinha(
   const ultima = pagas.at(-1) ?? null;
   const recusada = cobrancas.filter((c) => c.status === "rejected").at(-1) ?? null;
 
-  // Cancelamento: o do cartão que vale (o Pix não "cancela", só termina).
+  // Cancelamento: o do cartão que vale (o Pix e o pacote não "cancelam", só terminam).
   let cancelou: LinhaPainel["cancelou"] = null;
-  if (vale && !ehPix(vale.id) && vale.status === "cancelled") {
+  if (vale && !ehAvulso(vale.id) && vale.status === "cancelled") {
     const e = cancelamentos.get(vale.id);
     cancelou = e ? { em: e.em, origem: e.origem } : { em: null, origem: null };
   }
 
   let acesso: LinhaPainel["acesso"] = null;
   if (vale?.acessoAte && situacao !== "gratis" && situacao !== "pendente") {
-    const ativoNoCartao = vale.status === "authorized" && !ehPix(vale.id);
+    const ativoNoCartao = vale.status === "authorized" && !ehAvulso(vale.id);
     const proxima = ativoNoCartao ? proximaCobranca(vale) : null;
     // Cartão ativo renova sozinho; se a data já passou, a cobrança ainda não entrou (a tela avisa).
     if (proxima) acesso = { tipo: "renova", em: proxima };

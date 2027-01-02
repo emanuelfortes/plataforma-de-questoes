@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ContatoWhatsapp, PaginaLegal, Responsavel } from "@/components/pagina-legal";
 import { LEGAL } from "@/lib/legal";
-import { ADICIONAL_ELITE, ASSINATURA, DIAS_PIX, ELITE, formatarReais, LIMITE_GRATIS_DIA, PACOTE_PIX_BASIC, PIX_LIGADO, PROMOCAO } from "@/lib/planos";
+import { ADICIONAL_ELITE, ASSINATURA, DIAS_PIX, ELITE, formatarReais, LIMITE_GRATIS_DIA, PACOTE_ITAITINGA, PACOTE_PIX_BASIC, PIX_LIGADO, PROMOCAO } from "@/lib/planos";
 
 export const metadata: Metadata = { title: "Termos de uso" };
 
@@ -100,6 +100,14 @@ export default function PaginaTermos() {
             </>
           )}
         </li>
+        {PACOTE_ITAITINGA.ligado && (
+          <li>
+            <strong>{PACOTE_ITAITINGA.nome}:</strong> pagamento único de {formatarReais(PACOTE_ITAITINGA.valor)}, no cartão de crédito
+            à vista ou no Pix, com acesso completo (inclusive os simulados da {ELITE.nome}) por {PACOTE_ITAITINGA.dias} dias a partir
+            da aprovação do pagamento. <strong>Não renova</strong> e não gera novas cobranças; no fim, a conta volta ao plano grátis.
+            Se você já tiver dias pagos no Pix, os do pacote começam quando eles acabarem.
+          </li>
+        )}
         <li>
           <strong>Cancelamento:</strong> a qualquer momento, em <Link href="/assinatura">Assinatura</Link>, sem multa.
           Você continua com acesso até o fim do mês já pago e não há novas cobranças.

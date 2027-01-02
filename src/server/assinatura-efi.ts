@@ -1,9 +1,9 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, like, lt, ne } from "drizzle-orm";
+import { and, desc, eq, like, lt, ne, or } from "drizzle-orm";
 import { db } from "@/db";
 import { assinaturas, pagamentos } from "@/db/schema";
-import { DIAS_PIX, PLANOS, PREFIXO_REFERENCIA, rotuloMeses, totalPix, type MesesPix, type Plano } from "@/lib/planos";
+import { DIAS_PIX, PACOTE_ITAITINGA, PLANOS, PREFIXO_REFERENCIA, rotuloMeses, totalPix, type MesesPix, type Plano } from "@/lib/planos";
 import { condicoesDaMensal, type DadosPix } from "./assinatura";
 import { comOrigem, gravarAssinatura, gravarPagamento } from "./eventos-assinatura";
 import {
@@ -14,6 +14,7 @@ import {
   consultarNotificacaoEfi,
   criarAssinaturaCartao,
   criarCobPix,
+  criarCobrancaCartao,
   mudarValorAssinaturaEfi,
   qrCodePix,
   type ClienteEfi,
@@ -26,6 +27,9 @@ import {
 //   - Pix: assinaturas.id = "pix:efi:<txid>" (começa com "pix:", então conta como Pix em todo lugar);
 //     pagamentos.id = "efi-pix:<txid>".
 //   - Cartão recorrente: assinaturas.id = "efi:<subscription_id>"; pagamentos.id = "efi:<charge_id>".
+//   - Pacote fechado (PACOTE_ITAITINGA), pagamento único: no Pix, o txid começa com "p" + o código do pacote
+//     ("pit..."); no cartão à vista, assinaturas.id = "pacote:efi:<charge_id>" e pagamentos.id = "efi:<charge_id>".
+//     Os dois valem como o Pix: status "approved" e acesso até acessoAte, sem renovar.
 // Como no Mercado Pago, nunca confiamos no aviso: buscamos sempre o recurso na API da Efí.
 
 const DIA = 24 * 60 * 60 * 1000;
@@ -33,8 +37,14 @@ const VALIDADE_QR_SEGUNDOS = 60 * 60;
 
 export const PREFIXO_PIX_EFI = "pix:efi:";
 export const PREFIXO_CARTAO_EFI = "efi:";
+export const PREFIXO_PACOTE_CARTAO = "pacote:efi:";
+/** Começo do txid do Pix do pacote ("pit" + 32 letras e números). */
+export const TXID_PACOTE = `p${PACOTE_ITAITINGA.codigo}`;
 export const ehPixEfi = (id: string) => id.startsWith(PREFIXO_PIX_EFI);
 export const ehCartaoEfi = (id: string) => id.startsWith(PREFIXO_CARTAO_EFI);
+export const ehPacoteCartao = (id: string) => id.startsWith(PREFIXO_PACOTE_CARTAO);
+/** Pacote fechado, no cartão à vista ou no Pix. */
+export const ehPacote = (id: string) => ehPacoteCartao(id) || id.startsWith(`${PREFIXO_PIX_EFI}${TXID_PACOTE}`);
 
 // custom_id da Efí só aceita letras, números, "_", "-" e espaço (^[a-zA-Z0-9_\-\s]+$): o separador é "_", não ":".
 const referencia = (usuarioId: string) => `${PREFIXO_REFERENCIA}_${usuarioId}`;
@@ -109,17 +119,14 @@ export function mesesDoTxid(txid: string): MesesPix {
   return m ? (Number(m[1]) as MesesPix) : 1;
 }
 
-/**
- * Gera o Pix na Efí: o pacote de `meses` meses, com `valorMensal` como preço do mês (decidido no servidor,
- * precoDoPix) e o desconto do pacote (totalPix). A assinatura guarda o preço do mês; a cobrança, o total.
- */
-export async function gerarPixEfi(usuarioId: string, valorMensal: number, plano: Plano, meses: MesesPix = 1) {
-  const txid = `m${meses}${randomUUID().replace(/-/g, "")}`; // 34 letras e números (a Efí aceita de 26 a 35)
-  const cob = await criarCobPix(txid, {
-    expiracao: VALIDADE_QR_SEGUNDOS,
-    valor: totalPix(plano, valorMensal, meses),
-    descricao: `${PLANOS[plano].descricao} (Pix, ${rotuloMeses(meses)})`,
-  });
+/** Dias de acesso que o Pix pago dá: os do pacote fechado ou 30 por mês do pacote de meses. */
+export function diasDoTxid(txid: string) {
+  return txid.startsWith(TXID_PACOTE) ? PACOTE_ITAITINGA.dias : mesesDoTxid(txid) * DIAS_PIX;
+}
+
+/** Cria a cobrança Pix na Efí e a nossa linha (aguardando). A assinatura guarda o preço do mês; a cobrança, o total. */
+async function criarPixEfi(usuarioId: string, txid: string, total: number, descricao: string, valorMensal: number) {
+  const cob = await criarCobPix(txid, { expiracao: VALIDADE_QR_SEGUNDOS, valor: total, descricao });
   const agora = new Date();
   await db.insert(assinaturas).values({
     id: `${PREFIXO_PIX_EFI}${txid}`,
@@ -132,6 +139,24 @@ export async function gerarPixEfi(usuarioId: string, valorMensal: number, plano:
   return dadosDaCob(cob);
 }
 
+/**
+ * Gera o Pix na Efí: o pacote de `meses` meses, com `valorMensal` como preço do mês (decidido no servidor,
+ * precoDoPix) e o desconto do pacote (totalPix). A assinatura guarda o preço do mês; a cobrança, o total.
+ */
+export async function gerarPixEfi(usuarioId: string, valorMensal: number, plano: Plano, meses: MesesPix = 1) {
+  const txid = `m${meses}${randomUUID().replace(/-/g, "")}`; // 34 letras e números (a Efí aceita de 26 a 35)
+  return criarPixEfi(usuarioId, txid, totalPix(plano, valorMensal, meses), `${PLANOS[plano].descricao} (Pix, ${rotuloMeses(meses)})`, valorMensal);
+}
+
+/**
+ * Pix do pacote fechado: o valor do pacote, e a assinatura guarda o preço do mês da Tropa de Elite de quem compra
+ * (precoDoPix): o plano sai dele (valorEhElite) e quem depois assina no mês paga o preço normal, não o do pacote.
+ */
+export async function gerarPixPacoteEfi(usuarioId: string, valorMensalElite: number) {
+  const txid = `${TXID_PACOTE}${randomUUID().replace(/-/g, "")}`; // 35 letras e números (o máximo da Efí)
+  return criarPixEfi(usuarioId, txid, PACOTE_ITAITINGA.valor, `${PACOTE_ITAITINGA.descricao} (Pix)`, valorMensalElite);
+}
+
 /** QR code de um Pix da Efí ainda aguardando (para reaproveitar em vez de gerar outro). */
 export async function dadosDoPixEfi(assinaturaId: string) {
   const cob = await consultarCobPix(assinaturaId.slice(PREFIXO_PIX_EFI.length));
@@ -140,8 +165,8 @@ export async function dadosDoPixEfi(assinaturaId: string) {
 
 /**
  * Busca o Pix na Efí e atualiza a nossa cópia. Só mexe no que nós geramos (txid desconhecido é de outro produto
- * na mesma conta e é ignorado). Pago, vale 30 dias por mês do pacote (mesesDoTxid) a partir do fim do acesso que o
- * aluno tinha ao gerar o Pix.
+ * na mesma conta e é ignorado). Pago, vale 30 dias por mês do pacote (ou os dias do pacote fechado, diasDoTxid) a
+ * partir do fim do acesso que o aluno tinha ao gerar o Pix.
  */
 export async function sincronizarPixEfi(txid: string) {
   if (!/^[a-zA-Z0-9]{26,35}$/.test(txid)) return null;
@@ -153,23 +178,8 @@ export async function sincronizarPixEfi(txid: string) {
   const pagoEm = cob.pix?.[0]?.horario ? new Date(cob.pix[0].horario) : null;
   let acessoAte: Date | null = null;
   if (status === "approved" && pagoEm) {
-    // Renovação: o acesso de outro Pix pago gerado antes deste, se ainda valia quando este foi pago.
-    const [anterior] = await db
-      .select({ acessoAte: assinaturas.acessoAte })
-      .from(assinaturas)
-      .where(
-        and(
-          eq(assinaturas.usuarioId, nossa.usuarioId),
-          like(assinaturas.id, "pix:%"),
-          eq(assinaturas.status, "approved"),
-          ne(assinaturas.id, id),
-          lt(assinaturas.criadaEm, nossa.criadaEm),
-        ),
-      )
-      .orderBy(desc(assinaturas.acessoAte))
-      .limit(1);
-    const inicio = anterior?.acessoAte && anterior.acessoAte > pagoEm ? anterior.acessoAte : pagoEm;
-    acessoAte = new Date(inicio.getTime() + mesesDoTxid(txid) * DIAS_PIX * DIA);
+    const inicio = await inicioDoAcessoAvulso(nossa.usuarioId, id, nossa.criadaEm, pagoEm);
+    acessoAte = new Date(inicio.getTime() + diasDoTxid(txid) * DIA);
   }
   // O que o aluno pagou de fato (o pacote inteiro); a assinatura guarda o valor do mês.
   const totalCentavos = Math.round(Number(cob.valor?.original) * 100) || nossa.valorCentavos;
@@ -187,6 +197,28 @@ export async function sincronizarPixEfi(txid: string) {
     await gravarPagamento(`efi-pix:${txid}`, cobranca);
   }
   return status;
+}
+
+/**
+ * Onde começam os dias de um pagamento único (Pix ou pacote no cartão) pago em `pagoEm`: no fim do acesso de outro
+ * pagamento único feito antes dele, se ainda valia quando este foi pago (renovou antes de acabar); senão, no pagamento.
+ */
+async function inicioDoAcessoAvulso(usuarioId: string, id: string, criadaEm: Date, pagoEm: Date) {
+  const [anterior] = await db
+    .select({ acessoAte: assinaturas.acessoAte })
+    .from(assinaturas)
+    .where(
+      and(
+        eq(assinaturas.usuarioId, usuarioId),
+        or(like(assinaturas.id, "pix:%"), like(assinaturas.id, `${PREFIXO_PACOTE_CARTAO}%`)),
+        eq(assinaturas.status, "approved"),
+        ne(assinaturas.id, id),
+        lt(assinaturas.criadaEm, criadaEm),
+      ),
+    )
+    .orderBy(desc(assinaturas.acessoAte))
+    .limit(1);
+  return anterior?.acessoAte && anterior.acessoAte > pagoEm ? anterior.acessoAte : pagoEm;
 }
 
 // ---------- Cartão recorrente ----------
@@ -339,17 +371,90 @@ export async function mudarValorCartaoEfi(assinaturaId: string, plano: Plano, ce
   await sincronizarAssinaturaCartaoEfi(id);
 }
 
-/** Aviso da API de Cobranças: busca as mudanças pelo token e atualiza cada assinatura citada. */
+/** Aviso da API de Cobranças: busca as mudanças pelo token e atualiza cada assinatura (ou pacote) citado. */
 export async function processarNotificacaoEfi(token: string) {
   const mudancas = await consultarNotificacaoEfi(token);
   const ids = new Set<string>();
+  const avulsas = new Set<string>();
   for (const m of mudancas) {
     if (m.identifiers?.subscription_id) ids.add(String(m.identifiers.subscription_id));
     else if (m.identifiers?.charge_id) {
       const c = await consultarCobrancaEfi(m.identifiers.charge_id);
       if (c.subscription?.subscription_id) ids.add(String(c.subscription.subscription_id));
+      // Cobrança sem assinatura: o pacote no cartão à vista (só conta se a linha for nossa).
+      else avulsas.add(String(m.identifiers.charge_id));
     }
   }
   for (const id of ids) await sincronizarAssinaturaCartaoEfi(id);
-  return ids.size;
+  for (const id of avulsas) await sincronizarPacoteCartaoEfi(id);
+  return ids.size + avulsas.size;
+}
+
+// ---------- Pacote fechado no cartão à vista ----------
+
+/**
+ * Busca a cobrança do pacote na Efí e atualiza a nossa cópia (só a que nós criamos: a linha "pacote:efi:<id>").
+ * Aprovada, vale os dias do pacote a partir do pagamento (ou do fim de outro pagamento único ainda valendo); o
+ * acesso, calculado uma vez, não muda nas conferências seguintes. Estornada, contestada ou cancelada, o acesso acaba.
+ */
+export async function sincronizarPacoteCartaoEfi(chargeId: string) {
+  if (!/^\d{1,20}$/.test(chargeId)) return null;
+  const id = `${PREFIXO_PACOTE_CARTAO}${chargeId}`;
+  const [nossa] = await db.select().from(assinaturas).where(eq(assinaturas.id, id)).limit(1);
+  if (!nossa) return null;
+  const c = await consultarCobrancaEfi(chargeId);
+  const status = statusDaCobranca(c.status);
+  const agora = new Date();
+  const criadaNaEfi = dataEfi(c.created_at) ?? nossa.criadaEm;
+  let acessoAte: Date | null = null;
+  if (status === "approved") {
+    acessoAte =
+      nossa.status === "approved" && nossa.acessoAte
+        ? nossa.acessoAte
+        : new Date((await inicioDoAcessoAvulso(nossa.usuarioId, id, nossa.criadaEm, criadaNaEfi)).getTime() + PACOTE_ITAITINGA.dias * DIA);
+  }
+  await db.update(assinaturas).set({ status, acessoAte, atualizadaEm: agora }).where(eq(assinaturas.id, id));
+  if (status !== "pending" && status !== "cancelled") {
+    const pagamentoId = `${PREFIXO_CARTAO_EFI}${chargeId}`;
+    const [existe] = await db.select({ status: pagamentos.status }).from(pagamentos).where(eq(pagamentos.id, pagamentoId)).limit(1);
+    const cobranca = { assinaturaId: id, usuarioId: nossa.usuarioId, valorCentavos: Math.round(c.total), status, cobradoEm: criadaNaEfi, atualizadoEm: agora };
+    await gravarPagamento(pagamentoId, cobranca, existe?.status ?? null);
+  }
+  return status;
+}
+
+/**
+ * Compra o pacote no cartão à vista (token gerado no navegador com reuse false). `valorMensalElite` é o preço do mês
+ * da Tropa de Elite de quem compra (precoDoPix), gravado na linha como no Pix do pacote. Recusada na hora, o erro
+ * sobe como CartaoRecusadoEfi; em análise, fica "pending" e o aviso da Efí (ou a conferência diária) conclui.
+ */
+export async function comprarPacoteCartaoEfi(
+  usuarioId: string,
+  dados: { token: string; cliente: ClienteEfi; endereco: EnderecoEfi },
+  valorMensalElite: number,
+) {
+  const r = await criarCobrancaCartao({
+    nomeItem: PACOTE_ITAITINGA.descricao,
+    centavos: Math.round(PACOTE_ITAITINGA.valor * 100),
+    referencia: referencia(usuarioId),
+    urlAviso: urlsDeAviso().cobrancas.startsWith("https://") ? urlsDeAviso().cobrancas : undefined,
+    token: dados.token,
+    cliente: dados.cliente,
+    endereco: dados.endereco,
+  });
+  const agora = new Date();
+  await db
+    .insert(assinaturas)
+    .values({
+      id: `${PREFIXO_PACOTE_CARTAO}${r.charge_id}`,
+      usuarioId,
+      status: "pending",
+      valorCentavos: Math.round(valorMensalElite * 100),
+      criadaEm: agora,
+      atualizadaEm: agora,
+    })
+    .onConflictDoNothing();
+  const status = (await sincronizarPacoteCartaoEfi(String(r.charge_id))) ?? statusDaCobranca(r.status);
+  if (status === "rejected") throw new CartaoRecusadoEfi(await motivoDaCobranca(r.charge_id));
+  return status;
 }
